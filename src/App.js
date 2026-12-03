@@ -11798,10 +11798,10 @@ function AppMain({user, onLogout}) {
         </div>
       </div>
 
-      {trocando&&(()=>{const est=trocando==="est",idi=trocando==="idi",med=trocando==="med";const sty=est?"noite":idi?"manteiga":med?"petroleo":palBg.hero.s;return (
+      {trocando&&(()=>{const est=trocando==="est",idi=trocando==="idi",med=trocando==="med",rot=trocando==="rot";const sty=est?"noite":idi?"manteiga":med?"petroleo":rot?"manteiga":palBg.hero.s;return (
         <div className="app-swap" style={{background:STY[sty].paper}}>
           <Motif s={sty} z={1.1} x={est?40:30} y={est?10:20} style={{position:"absolute",inset:0}}/>
-          <div className="app-swap-card"><div className="mono" style={{fontSize:10,letterSpacing:".24em",textTransform:"uppercase",opacity:.6,marginBottom:8}}>Velara</div><div style={{fontFamily:"'Fraunces',Georgia,serif",fontWeight:300,fontSize:46,letterSpacing:"-.03em",lineHeight:1}}>{est?"Estudos":idi?"Idiomas":med?"Clínica":"Finanças"}</div></div>
+          <div className="app-swap-card"><div className="mono" style={{fontSize:10,letterSpacing:".24em",textTransform:"uppercase",opacity:.6,marginBottom:8}}>Velara</div><div style={{fontFamily:"'Fraunces',Georgia,serif",fontWeight:300,fontSize:46,letterSpacing:"-.03em",lineHeight:1}}>{est?"Estudos":idi?"Idiomas":med?"Clínica":rot?"Rotina":"Finanças"}</div></div>
         </div>);})()}
       {tab==="idiomas"&&<IdiomasApp userId={userId} isMobile={isMobile} onMenu={()=>setSideOpen(true)} onTrocar={trocarApp}/>}
       {tab==="clinica"&&<ClinicaApp userId={userId} isMobile={isMobile} onMenu={()=>setSideOpen(true)} onTrocar={trocarApp}/>}
