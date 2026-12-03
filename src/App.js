@@ -10573,6 +10573,53 @@ function DesejosTab({userId}){
   </div>;
 }
 
+// ── Fluxo da renda (Sankey): Renda → Despesas / Investido / Sobra → categorias ──
+function FluxoSankey({entradas,despesas,investido,cats,rotulo}){
+  const e=Math.max(0,+entradas||0), d=Math.max(0,+despesas||0), iv=Math.max(0,+investido||0);
+  const T=Math.max(e,d+iv);
+  if(T<=0)return <div style={{textAlign:"center",padding:"22px 8px",fontSize:13,color:"rgba(26,18,9,.55)"}}>Sem lançamentos neste mês ainda.</div>;
+  const sobra=Math.max(0,e-d-iv), falta=Math.max(0,d+iv-e);
+  const lista=(cats||[]).filter(c=>c[1]>0).sort((a,b)=>b[1]-a[1]);
+  const topo=lista.slice(0,6), resto=lista.slice(6).reduce((s,c)=>s+c[1],0);
+  const dir=[...topo]; if(resto>0)dir.push(["Despesas menores",resto]);
+  const somaDir=dir.reduce((s,c)=>s+c[1],0); if(d-somaDir>0.5)dir.push(["Outras",d-somaDir]);
+  const esq=[{n:"Renda",v:e,c:"#9AAE85"}]; if(falta>0)esq.push({n:"Saldo anterior",v:falta,c:"#B9A98F"});
+  const meio=[]; if(d>0)meio.push({n:"Despesas",v:d,c:"#8A5A44"}); if(iv>0)meio.push({n:"Investido",v:iv,c:"#B8944F"}); if(sobra>0)meio.push({n:"Sobra",v:sobra,c:"#8E9A8C"});
+  const W=400,H=430,top0=14,gap=7,bw=9,x0=2,x1=188,x2=W-bw-2;
+  const ng=Math.max(esq.length,meio.length,dir.length)-1;
+  const k=(H-top0*2-ng*gap)/T;
+  const lay=(nodes,x,kk=k)=>{let y=top0+((H-top0*2-(nodes.length-1)*gap-nodes.reduce((s,n)=>s+n.v*kk,0))/2);return nodes.map(n=>{const h=Math.max(n.v*kk,2);const r={...n,x,y,h};y+=h+gap;return r;});};
+  const L=lay(esq.filter(n=>n.v>0),x0), M=lay(meio,x1);
+  const cor=["#8A5A44","#A4614A","#B27A65","#BF9380","#C9A998","#D3BBAE","#C9A998","#BAA595"];
+  const kR=d>0?Math.min((H-top0*2-(dir.length-1)*gap)/d,k*4):k;
+  const R2=lay(dir.map((c,i)=>({n:c[0],v:c[1],c:cor[i%cor.length]})),x2,kR);
+  const links=[];
+  const ribbon=(a,ya,b,yb,h,c,key,h2)=>{const xa=a.x+bw,xb=b.x,m=(xa+xb)/2,g=h2==null?h:h2;return <path key={key} d={`M${xa},${ya} C${m},${ya} ${m},${yb} ${xb},${yb} L${xb},${yb+g} C${m},${yb+g} ${m},${ya+h} ${xa},${ya+h} Z`} fill={c} opacity=".28"/>;};
+  // esquerda → meio, preenchendo na ordem
+  const usadoL={}, usadoM={};
+  L.forEach(l=>{let rest=l.v; M.forEach(m=>{const cap=m.v-(usadoM[m.n]||0); const v=Math.min(rest,cap); if(v>0.001){const h=v*k; links.push(ribbon(l,l.y+(usadoL[l.n]||0),m,m.y+(usadoM[m.n]||0),h,m.c,"a"+l.n+m.n)); usadoL[l.n]=(usadoL[l.n]||0)+h; usadoM[m.n]=(usadoM[m.n]||0)+h; rest-=v;}});});
+  // Despesas → categorias
+  const md=M.find(m=>m.n==="Despesas"); let yy=md?md.y:0;
+  if(md)R2.forEach(r=>{links.push(ribbon(md,yy,r,r.y,r.v*k,r.c,"b"+r.n,r.h)); yy+=r.v*k;});
+  // rótulos da direita sem sobreposição
+  const ly=[]; R2.forEach((r,i)=>{let y=r.y+r.h/2; if(i>0)y=Math.max(y,ly[i-1]+27); ly.push(y);});
+  for(let i=ly.length-1;i>=0;i--){const lim=i===ly.length-1?H-12:ly[i+1]-27; if(ly[i]>lim)ly[i]=lim;}
+  const pct=v=>Math.round(v/T*100)+"%";
+  const halo={paintOrder:"stroke",stroke:"#FFFCF4",strokeWidth:3,strokeLinejoin:"round"};
+  const tn={fontSize:11.5,fontWeight:600,fill:"#1A1209",fontFamily:"'DM Sans',sans-serif",...halo};
+  const tv={fontSize:10,fill:"rgba(26,18,9,.65)",fontFamily:"'DM Sans',sans-serif",...halo};
+  return <div>
+    <div style={{display:"flex",justifyContent:"space-between",fontSize:10,color:"rgba(26,18,9,.5)",fontFamily:"'DM Mono',ui-monospace,monospace",marginBottom:4}}><span>Fluxo de {rotulo}</span><span>escala ampliada</span></div>
+    <svg viewBox={`0 0 ${W} ${H}`} style={{width:"100%",height:"auto",display:"block"}} role="img" aria-label={"Fluxo da renda em "+rotulo}>
+      {links}
+      {L.map(n=><g key={n.n}><rect x={n.x} y={n.y} width={bw} height={n.h} fill={n.c} rx="1.5"/><text x={n.x+bw+6} y={n.y+n.h/2-1} style={tn}>{n.n}</text><text x={n.x+bw+6} y={n.y+n.h/2+12} style={tv}>{R(n.v)}{n.n==="Renda"?" · "+pct(n.v):""}</text></g>)}
+      {M.map(n=><g key={n.n}><rect x={n.x} y={n.y} width={bw} height={n.h} fill={n.c} rx="1.5"/><text x={n.x-6} y={n.y+n.h/2-1} textAnchor="end" style={tn}>{n.n}</text><text x={n.x-6} y={n.y+n.h/2+12} textAnchor="end" style={tv}>{R(n.v)} · {pct(n.v)}</text></g>)}
+      {R2.map((n,i)=><g key={n.n}><rect x={n.x} y={n.y} width={bw} height={n.h} fill={n.c} rx="1.5"/><text x={n.x-6} y={ly[i]-1} textAnchor="end" style={tn}>{n.n.length>26?n.n.slice(0,25)+"…":n.n}</text><text x={n.x-6} y={ly[i]+12} textAnchor="end" style={tv}>{R(n.v)} · {pct(n.v)}</text></g>)}
+    </svg>
+    <div style={{fontSize:12,color:"rgba(26,18,9,.65)",marginTop:6,lineHeight:1.5}}>{e>0?(falta>0?"Neste mês saiu "+R(falta)+" além da renda (veio do saldo anterior).":"Você guardou "+Math.round((sobra+iv)/e*100)+"% da renda"+(iv>0?" ("+R(iv)+" investidos"+(sobra>0?" e "+R(sobra)+" de sobra":"")+")":"")+"."):"Sem renda lançada neste mês."}</div>
+  </div>;
+}
+
 function AppMain({user, onLogout}) {
   const userId = user.id;
   const [bgId,      setBgId]      = useLS("v4_bg",     "tartan", userId);
@@ -10615,6 +10662,7 @@ function AppMain({user, onLogout}) {
   const isMobile = modoTela==="celular" || (modoTela!=="pc" && larguraTela<=640);
   const [dashCards, setDashCards] = useLS("v4_dash_cards", {}, userId);
   const [dashLayouts, setDashLayouts] = useLS("v4_dash_layout", {}, userId);
+  const [patoMin, setPatoMin] = useLS("v5_fin_pato_min", false, userId);
   const [dashEditMode, setDashEditMode] = useState(false);
   const [cats,      setCats]      = useLS("v4_cats",   DEFAULT_CATS, userId);
   const [orcamento, setOrcamento] = useLS("v4_orc",    {}, userId);
@@ -12009,10 +12057,13 @@ function AppMain({user, onLogout}) {
                       <div style={{fontSize:9.5,color:"rgba(26,18,9,0.5)",fontFamily:"'DM Sans',sans-serif",textTransform:"capitalize"}}>{monthLabel(selMes)} · reseta todo mês</div>
                     </div>
                   </div>
-                  <span style={{fontSize:12,fontWeight:700,color:desafioPato.completos===desafioPato.total?"#215010":"#8B6000",fontFamily:"'DM Sans',sans-serif"}}>{desafioPato.completos} de {desafioPato.total}</span>
+                  <span style={{display:"inline-flex",alignItems:"center",gap:6}}>
+                    <span style={{fontSize:12,fontWeight:700,color:desafioPato.completos===desafioPato.total?"#215010":"#8B6000",fontFamily:"'DM Sans',sans-serif"}}>{desafioPato.completos} de {desafioPato.total}</span>
+                    {!dashEditMode&&<button onClick={()=>setPatoMin(!patoMin)} aria-label={patoMin?"Expandir":"Minimizar"} aria-expanded={!patoMin} style={{background:"rgba(0,0,0,.06)",border:"none",borderRadius:8,width:26,height:26,display:"inline-flex",alignItems:"center",justifyContent:"center",cursor:"pointer",color:"#5A4A3A",fontSize:15,lineHeight:1,fontFamily:"inherit"}}>{patoMin?"+":"−"}</button>}
+                  </span>
                 </div>
                 <Bar value={desafioPato.completos} max={desafioPato.total} color={desafioPato.completos===desafioPato.total?"#2D9A1A":"#FFC420"} h={7}/>
-                <div style={{marginTop:12}}>
+                {(dashEditMode||!patoMin)&&<><div style={{marginTop:12}}>
                   {desafioPato.itens.map((item,idx)=>(
                     <div key={idx} style={{display:"flex",alignItems:"center",gap:9,padding:"6px 0",borderBottom:idx<desafioPato.itens.length-1?"1px solid rgba(0,0,0,0.05)":"none"}}>
                       <div style={{width:20,height:20,borderRadius:6,background:item.feito?"rgba(45,90,16,0.15)":"rgba(0,0,0,0.06)",border:`1px solid ${item.feito?"rgba(45,90,16,0.35)":"rgba(0,0,0,0.12)"}`,display:"flex",alignItems:"center",justifyContent:"center",color:"#215010",flexShrink:0}}>{item.feito&&<Check size={12} strokeWidth={3}/>}</div>
@@ -12024,7 +12075,7 @@ function AppMain({user, onLogout}) {
                   <div style={{marginTop:10,background:"rgba(255,196,32,0.15)",border:"1px solid rgba(255,196,32,0.4)",borderRadius:10,padding:"9px 12px",fontSize:12,color:"#8B6000",fontFamily:"'DM Sans',sans-serif",fontWeight:600,textAlign:"center",display:"flex",alignItems:"center",justifyContent:"center",gap:6}}>
                     <PartyPopper size={13} strokeWidth={2.2}/>Desafio completo esse mês! Seu pato agradece.
                   </div>
-                )}
+                )}</>}
               </div>
               );
 
@@ -12669,6 +12720,12 @@ function AppMain({user, onLogout}) {
             {/* Título */}
             <div style={{background:"rgba(255,255,255,0.92)",backdropFilter:"blur(12px)",borderRadius:14,padding:"12px 16px",border:"1px solid rgba(255,255,255,0.98)",marginBottom:12,boxShadow:"0 2px 12px rgba(0,0,0,0.08)"}}>
               <div style={{fontSize:22,fontWeight:300,color:"#1A1209"}}>Análise Completa</div>
+            </div>
+
+            <div className={CARD} style={{marginBottom:10,padding:"16px 14px"}}>
+              <div style={{fontSize:12,fontWeight:500,color:"#1A1209",letterSpacing:".04em",textTransform:"uppercase",fontFamily:"'DM Mono',ui-monospace,monospace",marginBottom:10,padding:"0 4px"}}>Para onde foi sua renda</div>
+              {(()=>{const g={};movsDoMes.filter(m=>m.tipo==="saida").forEach(m=>{const pai=m.categoria.includes("·")?m.categoria.split("·")[0].trim():m.categoria;const nm=(pai||"Outros").replace(/^[^\p{L}\p{N}]+/u,"").trim()||"Outros";g[nm]=(g[nm]||0)+m.valor;});if(parcelasDividaMes>0)g["Parcelas de dívidas"]=(g["Parcelas de dívidas"]||0)+parcelasDividaMes;
+                return <FluxoSankey entradas={entradas} despesas={saidasTotal} investido={Math.max(0,transferencias)} cats={Object.entries(g)} rotulo={monthLabel(selMes)}/>;})()}
             </div>
 
             {/* Presente vs Futuro */}
