@@ -1001,6 +1001,213 @@ function AppSwitch({atual,onTrocar}){
     </div>);
 }
 
+// ── Plano de estudo: diabetes e CAD em 7 dias ──
+const PLANO_INI={ativo:false,ini:"",dia:1,ck:{},qr:{},fim:{},plt:{},mat:""};
+const PLANO_INT=[1,3,7,14,30];
+const PLANO_DM=[
+  {n:1,t:"Base e diagnóstico do DM",qmin:30,b:[
+    {id:"d1a",t:"Fisiopatologia e classificação",min:25,pts:[
+      "DM1: destruição autoimune da célula β, deficiência absoluta de insulina (anti-GAD, anti-IA2, anti-ZnT8). Pense em início jovem, magro, com cetose.",
+      "DM2: resistência à insulina + falência progressiva da célula β. É a maior parte dos casos.",
+      "LADA: autoimune de início adulto e progressão lenta. Suspeite num «DM2» magro que falha rápido aos antidiabéticos orais.",
+      "MODY: monogênico, herança autossômica dominante, diagnóstico jovem, anticorpos negativos, sem obesidade.",
+      "Outros: gestacional e secundário (pancreatopatia, corticoide, Cushing, acromegalia, fibrose cística).",
+      "Efeito incretínico e glucagon: é por aí que aGLP-1 e iDPP4 funcionam (volta no dia 2)."]},
+    {id:"d1b",t:"Critérios diagnósticos e pré-diabetes",min:25,pts:[
+      "DM: glicemia de jejum ≥126 mg/dL; glicemia de 2 h no TOTG 75 g ≥200; HbA1c ≥6,5%; ou glicemia aleatória ≥200 com sintomas clássicos.",
+      "Pré-diabetes: jejum 100–125; TOTG 140–199; HbA1c 5,7–6,4%.",
+      "Sem sintomas, confirme com um segundo teste (o mesmo repetido ou outro alterado).",
+      "HbA1c não confiável: anemia hemolítica, hemoglobinopatias, sangramento recente, hemodiálise, gestação. Nesses casos use glicemia.",
+      "Rastreio: a partir dos 35 anos, ou antes se houver sobrepeso/obesidade + fator de risco (história familiar, HAS, dislipidemia, SOP, DMG prévio, sedentarismo)."]},
+    {id:"d1c",t:"Metas e rastreio de complicações (visão geral)",min:20,pts:[
+      "Meta geral de HbA1c <7%. Individualize: idoso frágil, hipoglicemias graves ou expectativa de vida curta pedem meta mais flexível.",
+      "PA <130/80 mmHg e estatina conforme o risco cardiovascular.",
+      "Ao diagnóstico do DM2: fundo de olho, RAC + TFG estimada, monofilamento e exame dos pés. No DM1, a partir de 5 anos de doença.",
+      "Feche escrevendo de memória, sem consultar: os critérios de DM e os de pré-diabetes."]}]},
+  {n:2,t:"Antidiabéticos e escolha por perfil",qmin:30,b:[
+    {id:"d2a",t:"Mecanismos e eventos adversos (1): metformina, iSGLT2, aGLP-1",min:25,pts:[
+      "Metformina: ↓ produção hepática de glicose; sem hipoglicemia, neutra no peso; efeitos GI e deficiência de B12; contraindicada com TFG <30; suspender em contraste iodado e doença aguda com hipoperfusão.",
+      "iSGLT2 (dapagliflozina, empagliflozina, canagliflozina): glicosúria. ↓ eventos de IC, progressão da DRC e MACE. Eventos: infecção genital/ITU, depleção de volume, CAD euglicêmica, gangrena de Fournier (rara).",
+      "aGLP-1 (semaglutida, liraglutida, dulaglutida): ↓ apetite e peso, ↓ MACE. Náusea/vômito e esvaziamento gástrico lento. Contraindicados se houver carcinoma medular de tireoide ou NEM 2, pessoal ou familiar."]},
+    {id:"d2b",t:"Mecanismos e eventos adversos (2): iDPP4, SU, pioglitazona",min:25,pts:[
+      "iDPP4 (sitagliptina, vildagliptina, linagliptina): ↑ GLP-1 endógeno. Neutros no peso e na hipoglicemia, eficácia modesta. Saxagliptina e alogliptina ↑ internação por IC. Penfigoide bolhoso e pancreatite. Não associar com aGLP-1.",
+      "SU (glibenclamida, glimepirida, gliclazida): ↑ secreção de insulina. Hipoglicemia e ganho de peso; evite glibenclamida em idoso e DRC.",
+      "Pioglitazona: ↑ sensibilidade à insulina (PPAR-γ). Edema, IC, ganho de peso, fraturas. Contraindicada na IC sintomática; benefício em esteato-hepatite e AVC.",
+      "Eficácia aproximada na HbA1c: metformina, SU, pioglitazona e aGLP-1 ≈1–1,5%; iSGLT2 e iDPP4 ≈0,5–0,8%."]},
+    {id:"d2c",t:"Escolha por perfil do paciente",min:20,pts:[
+      "DCV aterosclerótica estabelecida ou alto risco: aGLP-1 ou iSGLT2 com benefício cardiovascular comprovado, independentemente da HbA1c.",
+      "IC (principalmente FEr): iSGLT2 é prioridade. Evite pioglitazona e saxagliptina.",
+      "DRC (TFG 20–60 e/ou albuminúria): iSGLT2; aGLP-1 se não puder. Metformina pela TFG (reduza entre 30 e 45; suspenda <30).",
+      "Obesidade: aGLP-1 (ou tirzepatida), pelo peso.",
+      "Sem comorbidades ou com restrição de acesso/custo: metformina primeiro; depois SU, pioglitazona ou iDPP4.",
+      "Sintomático/catabólico, HbA1c >10% ou glicemia ≥300: considere insulina desde o início.",
+      "Feche montando de memória um quadro «perfil → escolha» e só depois compare."]}]},
+  {n:3,t:"Insulinoterapia",qmin:30,b:[
+    {id:"d3a",t:"Tipos de insulina",min:20,pts:[
+      "NPH: intermediária, com pico de ação; mais hipoglicemia noturna. É a basal do SUS.",
+      "Análogos basais (glargina U100/U300, detemir, degludeca): perfil mais plano e menos hipoglicemia noturna; a degludeca dura >42 h.",
+      "Regular humana: aplicar ≈30 min antes da refeição.",
+      "Ultrarrápidos (asparte, lispro, glulisina): início em 5–15 min; aplicar logo antes da refeição.",
+      "Pré-misturas (NPH + rápida): menos flexíveis."]},
+    {id:"d3b",t:"Esquemas ambulatoriais e titulação",min:25,pts:[
+      "Início da basal no DM2: 10 U/dia ou 0,1–0,2 U/kg. Titule pela glicemia de jejum (ex.: +2 U a cada 3 dias até a meta; reduza se houver hipoglicemia).",
+      "Basal acima de ≈0,5 U/kg sem controle: pense em «superbasalização» e acrescente bolus ou aGLP-1.",
+      "Basal-bolus: dose total ≈0,3–0,5 U/kg/dia, cerca de 50% basal e 50% dividido nas refeições.",
+      "Fator de sensibilidade (regra de 1800: 1800 ÷ dose total diária = quanto 1 U baixa) e razão insulina:carboidrato (regra de 500: 500 ÷ dose total = g de carboidrato cobertos por 1 U).",
+      "Hipoglicemia recorrente: revise doses, técnica de aplicação e lipodistrofia."]},
+    {id:"d3c",t:"Paciente internado",min:25,pts:[
+      "Meta no internado, crítico ou não: 140–180 mg/dL.",
+      "Evite escala móvel isolada. O padrão é basal + bolus nutricional + correção.",
+      "Dose total inicial ≈0,3–0,5 U/kg/dia (0,2–0,3 em idoso, DRC ou baixa ingesta), metade basal e metade bolus.",
+      "Em geral suspender: metformina (contraste, hipoperfusão), iSGLT2 (risco de CAD) e SU.",
+      "Em jejum: basal (≈75–80% da dose) + correção; sem dieta, sem bolus nutricional.",
+      "Corticoide: hiperglicemia vespertina; use NPH junto da dose do corticoide e ajuste com ela.",
+      "Hipoglicemia hospitalar: 15–20 g VO ou glicose IV conforme a consciência; revise a dose após cada evento."]}]},
+  {n:4,t:"CAD: fisiopatologia e critérios",qmin:30,b:[
+    {id:"d4a",t:"Fisiopatologia",min:25,pts:[
+      "Deficiência (absoluta ou relativa) de insulina + excesso de glucagon, catecolaminas, cortisol e GH.",
+      "Gliconeogênese e glicogenólise ↑; lipólise ↑ → ácidos graxos → cetogênese hepática (β-hidroxibutirato > acetoacetato).",
+      "Hiperglicemia → diurese osmótica → desidratação e perda de Na, K, fosfato e Mg.",
+      "K sérico normal ou alto na chegada, mas K corporal total baixo (shift por acidose, hiperosmolaridade e falta de insulina).",
+      "Na sérico baixo costuma ser diluição pela hiperglicemia: sempre corrija."]},
+    {id:"d4b",t:"Critérios diagnósticos e gravidade (consenso ADA 2024)",min:25,pts:[
+      "Três critérios: (1) glicemia ≥200 mg/dL OU história de DM; (2) cetonemia (β-hidroxibutirato ≥3,0 mmol/L) ou cetonúria ≥2+; (3) pH venoso <7,3 e/ou bicarbonato <18 mmol/L.",
+      "O «OU história de DM» do critério 1 é o que permite diagnosticar CAD euglicêmica.",
+      "Gravidade: leve (pH 7,25–7,29; HCO₃ 15–17); moderada (pH 7,00–7,24; HCO₃ 10–14); grave (pH <7,00; HCO₃ <10).",
+      "Confira os pontos de corte na fonte (Umpierrez et al., Diabetes Care 2024) e anote como estão lá."]},
+    {id:"d4c",t:"Ânion gap, Na corrigido, osmolaridade e gatilhos",min:20,pts:[
+      "Ânion gap = Na − (Cl + HCO₃). Normal ≈8–12; na CAD fica elevado.",
+      "Na corrigido = Na medido + 1,6 × (glicemia − 100) ÷ 100 (alguns usam 2,4 acima de 400).",
+      "Osmolaridade efetiva = 2 × Na + glicose ÷ 18.",
+      "Fita de urina (nitroprussiato) mede acetoacetato, não β-hidroxibutirato: subestima no início e «piora» na melhora. Prefira dosar BHB.",
+      "Gatilhos: infecção (pneumonia, ITU), omissão de insulina, DM1 inaugural, IAM, AVC, pancreatite, álcool, gestação, cirurgia e fármacos (corticoide, iSGLT2, antipsicótico atípico, tiazídico).",
+      "Investigação mínima: gasometria venosa, eletrólitos, creatinina, BHB, ECG, hemograma, urina, culturas, Rx de tórax e troponina/lipase conforme a clínica."]}]},
+  {n:5,t:"Tratamento da CAD",qmin:30,b:[
+    {id:"d5a",t:"Volume e potássio",min:25,pts:[
+      "Volume primeiro: cristaloide isotônico (SF 0,9% ou solução balanceada). Referência clássica 15–20 mL/kg na 1ª hora (≈1–1,5 L); o consenso 2024 fala em 500–1000 mL/h nas primeiras 2–4 h. Depois, 250–500 mL/h conforme Na corrigido e volemia.",
+      "Na corrigido normal ou alto: pode-se passar a solução hipotônica (0,45%). Baixo: mantenha isotônica.",
+      "O potássio decide quando começa a insulina: K <3,3–3,5 → NÃO inicie insulina; reponha K (10–20 mEq/h) até passar do limite.",
+      "K entre ≈3,3–3,5 e 5,0–5,2: inicie insulina e adicione 20–30 mEq de K por litro, mantendo K em 4–5.",
+      "K acima de ≈5,0–5,2: inicie insulina sem K e dose K a cada 2 h."]},
+    {id:"d5b",t:"Insulina, glicose e bicarbonato",min:25,pts:[
+      "Insulina regular IV contínua 0,1 U/kg/h (alternativas: bolus de 0,1 U/kg + 0,1 U/kg/h; ou 0,14 U/kg/h sem bolus).",
+      "Meta: glicemia caindo 50–75 mg/dL/h. Se não cair, cheque o volume e dobre a taxa.",
+      "Glicemia perto de 250 com cetose ainda ativa: mantenha a insulina e ADICIONE glicose (SG 5–10%). A insulina é o tratamento da cetose.",
+      "Bicarbonato: só se pH <7,0 (consenso 2024; diretrizes antigas usavam <6,9), junto com K.",
+      "Fosfato: repor só se <1,0 mg/dL ou com disfunção cardíaca/respiratória/anemia hemolítica."]},
+    {id:"d5c",t:"Monitorização, resolução e transição para SC",min:20,pts:[
+      "Glicemia capilar de hora em hora; K, gasometria e eletrólitos a cada 2–4 h.",
+      "Resolução (consenso 2024): BHB <0,6 mmol/L e pH venoso ≥7,3 ou HCO₃ ≥18. A glicemia sozinha NÃO define resolução.",
+      "Transição: com o paciente comendo, inicie insulina SC basal + rápida e sobreponha à infusão IV por 1–2 h (2–4 h se basal longa) antes de suspender.",
+      "Dose SC: retome o esquema prévio ou ≈0,5–0,8 U/kg/dia em DM1 sem tratamento prévio, metade basal.",
+      "Complicações do tratamento: hipoglicemia, hipocalemia, edema cerebral (crianças e adolescentes), edema pulmonar e acidose hiperclorêmica."]}]},
+  {n:6,t:"EHH, CAD euglicêmica, hipoglicemia e complicações",qmin:30,b:[
+    {id:"d6a",t:"Estado hiperglicêmico hiperosmolar (EHH)",min:25,pts:[
+      "Quadro: glicemia muito alta (>600 mg/dL), osmolaridade efetiva alta (>320 mOsm/kg no critério clássico; o consenso 2024 usa ≥300), pH >7,3 e HCO₃ preservado, cetose ausente ou leve, torpor ou coma.",
+      "Mais comum no DM2 idoso, com infecção, AVC, IAM ou fármaco como gatilho.",
+      "Déficit hídrico maior que o da CAD (≈9 L): volume é a prioridade e dura mais.",
+      "Insulina depois de iniciar o volume e checar o K; doses menores (≈0,05 U/kg/h) e queda lenta da osmolaridade (≈3–8 mOsm/kg/h).",
+      "Profilaxia de trombose e busca ativa do gatilho."]},
+    {id:"d6b",t:"CAD euglicêmica e hipoglicemia",min:25,pts:[
+      "CAD euglicêmica: acidose + cetonemia com glicemia <200–250 mg/dL. Clássica com iSGLT2 (jejum, cirurgia, vômitos, doença aguda, álcool, dieta cetogênica, redução de insulina).",
+      "Trate como CAD: insulina IV + glicose (SG) para cobrir a cetose. Suspenda o iSGLT2 e só reavalie a volta depois.",
+      "Suspenda o iSGLT2 3 dias antes de cirurgia eletiva (4 dias para ertugliflozina).",
+      "Hipoglicemia: nível 1 <70 e ≥54; nível 2 <54; nível 3 = grave, com alteração cognitiva que exige ajuda de terceiros.",
+      "Consciente: 15–20 g de carboidrato VO e repetir em 15 min. Sem condição de engolir: glicose IV (ex.: 25 g) ou glucagon IM.",
+      "SU e insulina longa: a hipoglicemia pode recorrer horas depois; observe e ajuste a dose."]},
+    {id:"d6c",t:"Complicações crônicas e rastreio",min:20,pts:[
+      "Microvasculares: retinopatia, nefropatia (RAC ≥30 mg/g, confirmar 2 de 3 amostras em 3–6 meses; TFG) e neuropatia (monofilamento, vibração).",
+      "Macrovasculares: DAC, AVC e DAP. Risco alto → estatina, controle de PA e antidiabéticos com benefício cardiovascular.",
+      "Pé diabético: examine em toda consulta de risco, classifique o risco e oriente calçado adequado.",
+      "Vacinas, saúde bucal, depressão e apneia do sono conforme a indicação.",
+      "Feche listando de memória quais fármacos têm benefício renal, cardiovascular e na IC."]}]},
+  {n:7,t:"Revisão ativa, casos clínicos e questões",qmin:30,b:[
+    {id:"d7a",t:"Revisão ativa (folha em branco)",min:25,pts:[
+      "Sem olhar: escreva os critérios de DM e de pré-diabetes.",
+      "Sem olhar: monte o quadro «perfil → escolha» (DCV, IC, DRC, obesidade, custo).",
+      "Sem olhar: escreva as ações da CAD em ordem (volume, K, insulina, glicose, bicarbonato, gatilho) e as regras do K.",
+      "Escreva os 3 critérios de CAD, o critério de resolução e os achados do EHH.",
+      "Compare com suas anotações. Cada lacuna vira um item em «Anotar erro», na seção de revisão abaixo."]},
+    {id:"d7b",t:"Casos clínicos",min:30,casos:[
+      {c:"Homem de 24 anos, DM1, sem insulina há 2 dias, com vômitos e dor abdominal. FC 124, PA 98/60, respiração de Kussmaul. Glicemia 520 mg/dL, Na 131, K 3,0, HCO₃ 7, pH 6,95, BHB 6,8 mmol/L. O que você faz, em ordem?",
+       r:["Classifique: CAD grave (pH 6,95; HCO₃ 7).","Na corrigido: 131 + 1,6 × (520 − 100) ÷ 100 ≈ 138. A hiponatremia era diluição.","Acesso, monitorização e volume vigoroso com cristaloide isotônico.","K 3,0 está abaixo de ≈3,3–3,5: reponha K IV ANTES da insulina e só inicie a insulina depois que passar do limite.","pH <7,0: considere bicarbonato, junto com K.","Então insulina IV 0,1 U/kg/h; acrescente glicose quando a glicemia chegar perto de 250; procure o gatilho (aqui, omissão de insulina).","Resolução: BHB <0,6 + pH ≥7,3 ou HCO₃ ≥18. Faça a transição SC com sobreposição."]},
+      {c:"Mulher de 66 anos, DM2 há 12 anos, IC com FE 35% (NYHA II), TFG 42 mL/min/1,73 m², RAC 280 mg/g, IMC 29, HbA1c 8,4% em metformina 2 g e glimepirida 4 mg, com 2 episódios de hipoglicemia. Reorganize o tratamento.",
+       r:["iSGLT2 é a prioridade (IC e DRC), mesmo com HbA1c de 8,4%.","Metformina: TFG 30–45 → reduza (máx. ≈1 g/dia).","Reduza ou suspenda a glimepirida pelo risco de hipoglicemia (idade e DRC).","Evite pioglitazona (IC) e saxagliptina/alogliptina.","Se faltar controle: aGLP-1 ou insulina basal. Garanta IECA/BRA para a albuminúria."]},
+      {c:"Mulher de 52 anos, DM2 em dapagliflozina e metformina, no 1º dia após colecistectomia eletiva, em jejum e com vômitos. Glicemia 186 mg/dL, pH 7,16, HCO₃ 9, ânion gap 26, BHB 5,9 mmol/L. Diagnóstico e conduta?",
+       r:["CAD euglicêmica associada a iSGLT2: história de DM + cetonemia + pH <7,3.","Suspenda a dapagliflozina e a metformina.","Volume, K e insulina IV 0,1 U/kg/h COM soro glicosado desde o início. A glicemia não serve de guia.","A meta é resolver a cetose (BHB <0,6 + pH ≥7,3 ou HCO₃ ≥18), não normalizar a glicemia.","Só reavalie o iSGLT2 após a resolução e com dieta normal. Orientação futura: suspender 3 dias antes de cirurgia."]}]},
+    {id:"d7c",t:"Erros pendentes",min:15,pts:[
+      "Faça agora a revisão dos erros que venceram (seção abaixo).",
+      "Anote os erros de outras questões que você fez durante a semana."]}]}
+];
+const PLANO_QS=[
+  {id:"q1_1",d:1,q:"Mulher de 48 anos, IMC 31, assintomática. Glicemia de jejum 118 mg/dL e HbA1c 6,1%. Qual a classificação?",a:["Normal","Pré-diabetes","DM2, pois a HbA1c passa de 6%","DM2, a ser confirmado com TOTG"],c:1,e:"Jejum de 100–125 mg/dL e HbA1c de 5,7–6,4% caracterizam pré-diabetes. DM exigiria jejum ≥126 ou HbA1c ≥6,5%. A conduta é mudança de estilo de vida e reavaliação periódica."},
+  {id:"q1_2",d:1,q:"Homem de 52 anos com poliúria, polidipsia e perda de peso há 3 semanas. Glicemia aleatória de 340 mg/dL. Qual a conduta diagnóstica?",a:["Pedir TOTG 75 g para confirmar","Considerar DM: glicemia ≥200 com sintomas clássicos dispensa confirmação","Repetir a glicemia de jejum em 3 meses","Pedir HbA1c e aguardar o resultado antes de qualquer conduta"],c:1,e:"Sintomas clássicos de hiperglicemia + glicemia aleatória ≥200 mg/dL fecham o diagnóstico de DM sem segundo teste. A decisão terapêutica não deve esperar a confirmação."},
+  {id:"q1_3",d:1,q:"Em qual situação a HbA1c tende a ser falsamente baixa e não deve ser usada para diagnóstico?",a:["Obesidade grau II","Anemia hemolítica com reticulocitose","Uso de metformina","Jejum de 4 horas antes da coleta"],c:1,e:"Tudo que encurta a vida média da hemácia (hemólise, sangramento recente, hemodiálise) reduz a HbA1c. Hemoglobinopatias também interferem. Nesses casos use glicemia de jejum ou TOTG. A HbA1c não exige jejum."},
+  {id:"q1_4",d:1,q:"Jovem de 20 anos, magro, com «diabetes» desde os 17, glicemias de 140–200 mg/dL sem cetose e sem necessidade de insulina, anti-GAD e anti-IA2 negativos. A mãe e o avô materno também têm diabetes diagnosticado jovem. Qual a hipótese mais provável?",a:["DM1 autoimune","DM2 por obesidade","MODY","LADA"],c:2,e:"Início jovem, herança autossômica dominante em várias gerações, ausência de autoimunidade e de obesidade apontam para MODY (diabetes monogênico). Confirma-se com teste genético; alguns subtipos respondem bem à sulfonilureia."},
+  {id:"q1_5",d:1,q:"Quem deve ser rastreado para DM2, mesmo sem sintomas?",a:["Homem de 25 anos, IMC 22, sem fatores de risco","Mulher de 29 anos, IMC 31, mãe com DM2","Mulher de 30 anos, IMC 23, sem fatores de risco","Criança de 6 anos, eutrófica, sem fatores de risco"],c:1,e:"O rastreio é indicado em adultos com sobrepeso/obesidade e pelo menos um fator de risco (como história familiar), em qualquer idade, e em todos a partir dos 35 anos."},
+  {id:"q2_1",d:2,q:"Homem de 62 anos, DM2, IC com fração de ejeção de 30%, TFG de 55 mL/min/1,73 m² e HbA1c de 8,2% em metformina. Qual a melhor associação?",a:["Pioglitazona","Glimepirida","iSGLT2 (empagliflozina ou dapagliflozina)","Saxagliptina"],c:2,e:"Os iSGLT2 reduzem hospitalização por IC e progressão de DRC, independentemente da HbA1c. Pioglitazona (retenção hídrica) e saxagliptina (↑ internação por IC) devem ser evitadas na IC; SU traz hipoglicemia sem benefício cardiovascular."},
+  {id:"q2_2",d:2,q:"Paciente com DM2 em metformina 2 g/dia tem a TFG reduzida para 25 mL/min/1,73 m² após uma pielonefrite. Qual a conduta com a metformina?",a:["Manter a dose","Reduzir para 1 g/dia e seguir","Suspender, pois é contraindicada com TFG <30","Trocar para metformina XR na mesma dose"],c:2,e:"A metformina é contraindicada com TFG <30. Entre 30 e 45, não se inicia e a dose é reduzida; acima de 45, dose plena. O risco é o acúmulo do fármaco e a acidose láctica, rara."},
+  {id:"q2_3",d:2,q:"Mulher de 58 anos, DM2, IAM prévio, IMC 34 e HbA1c de 7,8% em metformina. Qual a melhor opção para adicionar?",a:["Sitagliptina","Glimepirida","Semaglutida","Nateglinida"],c:2,e:"Na DCV aterosclerótica estabelecida, prefira aGLP-1 (semaglutida, liraglutida, dulaglutida) ou iSGLT2 com benefício cardiovascular comprovado. Com obesidade, o aGLP-1 ainda reduz o peso. iDPP4 são neutros no risco CV; SU e glinidas não têm benefício."},
+  {id:"q2_4",d:2,q:"Qual dos pacientes tem contraindicação a um aGLP-1?",a:["DM2 com obesidade grau II","DM2 com DRC estágio 3","DM2 com história familiar de carcinoma medular de tireoide","DM2 com esteatose hepática"],c:2,e:"Antecedente pessoal ou familiar de carcinoma medular de tireoide e NEM 2 contraindica aGLP-1 (e tirzepatida). Obesidade e esteatose são cenários favoráveis; na DRC use com atenção à desidratação por vômitos."},
+  {id:"q2_5",d:2,q:"Idosa de 78 anos, TFG de 35 mL/min/1,73 m², em glibenclamida, com hipoglicemias recorrentes. Qual a melhor conduta?",a:["Aumentar a dose e orientar mais refeições","Manter e reduzir só a dose da noite","Suspender a glibenclamida e trocar por agente com baixo risco de hipoglicemia, como um iDPP4 (linagliptina)","Associar pioglitazona para poupar a dose"],c:2,e:"A glibenclamida tem metabólitos ativos que se acumulam na DRC e é potencialmente inapropriada em idosos. Troque por fármaco sem risco intrínseco de hipoglicemia e individualize a meta de HbA1c (<8% costuma ser razoável)."},
+  {id:"q3_1",d:3,q:"Homem de 55 anos, DM2, HbA1c de 9,5% em metformina e iSGLT2, sem sintomas catabólicos. Decide-se iniciar insulina basal. Qual o esquema inicial adequado?",a:["NPH ou análogo basal, 10 U/dia (ou 0,1–0,2 U/kg), titulando pela glicemia de jejum","Insulina regular 0,8 U/kg antes das refeições","Pré-mistura 70/30 em 4 doses ao dia","Glargina 40 U logo no primeiro dia"],c:0,e:"A insulina basal começa em dose baixa (10 U ou 0,1–0,2 U/kg) e sobe a cada poucos dias conforme a glicemia de jejum. Esquemas intensivos de início aumentam o risco de hipoglicemia sem necessidade."},
+  {id:"q3_2",d:3,q:"Paciente de 67 anos internado por pneumonia, DM2 prévio, alimentando-se, com glicemias de 240–300 mg/dL. Qual o esquema de insulina mais adequado?",a:["Somente escala móvel de insulina regular","Insulina basal + bolus pré-prandial + correção","Manter metformina e iSGLT2 e acrescentar NPH à noite","Pré-mistura 70/30 duas vezes ao dia"],c:1,e:"No hospital, o padrão é basal + nutricional (bolus) + correção. A escala móvel isolada piora o controle e aumenta a variabilidade glicêmica. Metformina e iSGLT2 costumam ser suspensos na internação aguda."},
+  {id:"q3_3",d:3,q:"Qual a meta de glicemia para a maioria dos pacientes internados, críticos ou não?",a:["80–110 mg/dL","100–140 mg/dL","140–180 mg/dL","180–250 mg/dL"],c:2,e:"A meta é 140–180 mg/dL. Metas mais estritas aumentam hipoglicemia e mortalidade, e glicemia persistente acima de 180 mg/dL piora os desfechos."},
+  {id:"q3_4",d:3,q:"Paciente de 70 kg inicia basal-bolus com dose total de 0,5 U/kg/dia, 50% basal e 50% bolus, em 3 refeições. Qual a divisão?",a:["Basal 35 U e nenhum bolus","Basal ≈18 U e ≈6 U antes de cada refeição","Basal ≈10 U e ≈8 U antes de cada refeição","Basal ≈25 U e ≈3 U antes de cada refeição"],c:1,e:"Dose total = 70 × 0,5 = 35 U/dia. Metade basal ≈17,5 U. Os outros 17,5 U divididos em 3 refeições dão ≈6 U cada."},
+  {id:"q3_5",d:3,q:"Paciente com DM2 em glargina 30 U à noite fará cirurgia eletiva pela manhã e ficará em jejum. Qual a orientação para a basal na noite anterior?",a:["Dose plena, 30 U","Cerca de 75–80% da dose (≈24 U)","Cerca de 25% da dose","Suspender totalmente"],c:1,e:"Na véspera, reduz-se a basal para ≈75–80% da dose, evitando hipoglicemia em jejum sem deixar de cobrir a necessidade basal. Suspender por completo pode causar hiperglicemia e até cetose, sobretudo no DM1."},
+  {id:"q4_1",d:4,q:"Homem de 30 anos, DM1, com glicemia de 480 mg/dL, pH venoso 7,12, HCO₃ 12 mmol/L e BHB 5,8 mmol/L. Qual o diagnóstico e a gravidade?",a:["CAD leve","CAD moderada","CAD grave","Estado hiperglicêmico hiperosmolar"],c:1,e:"Cetonemia (BHB ≥3) + pH <7,3 e/ou HCO₃ <18 + glicemia ≥200 = CAD. pH 7,00–7,24 e HCO₃ 10–14 = moderada."},
+  {id:"q4_2",d:4,q:"Paciente com Na 128 mEq/L e glicemia de 700 mg/dL. Qual o Na corrigido (fator 1,6)?",a:["128 mEq/L","133 mEq/L","138 mEq/L","150 mEq/L"],c:2,e:"Na corrigido = 128 + 1,6 × (700 − 100) ÷ 100 = 128 + 9,6 ≈ 138 mEq/L. A hiponatremia aparente era diluição pela glicose; use o corrigido para escolher o fluido."},
+  {id:"q4_3",d:4,q:"Na 138, Cl 98 e HCO₃ 8 mEq/L. Qual o ânion gap?",a:["12","22","32","40"],c:2,e:"AG = 138 − (98 + 8) = 32. Muito acima do normal (≈8–12), típico de acidose por cetoácidos."},
+  {id:"q4_4",d:4,q:"Por que o K sérico na admissão da CAD costuma estar normal ou alto, apesar da depleção corporal total de potássio?",a:["Pela perda urinária de sódio","Pelo deslocamento transcelular (falta de insulina, hiperosmolaridade e acidose)","Pela hemólise na coleta","Pelo hiperaldosteronismo secundário"],c:1,e:"Sem insulina, com hiperosmolaridade e acidose, o K sai das células. Com a diurese osmótica o K corporal total está baixo, e o K sérico cai bastante quando a insulina e a correção da acidose o devolvem às células."},
+  {id:"q4_5",d:4,q:"Qual cetona NÃO é detectada pela fita de nitroprussiato na urina?",a:["Acetoacetato","Acetona","β-hidroxibutirato","Todas são detectadas"],c:2,e:"A fita mede acetoacetato (e acetona). O BHB, cetona predominante na CAD, não é detectado: a cetonúria pode subestimar a gravidade no início e parecer piorar com a melhora (BHB → acetoacetato). Prefira dosar BHB."},
+  {id:"q5_1",d:5,q:"CAD com glicemia 520 mg/dL, pH 7,05 e K 2,6 mEq/L. Qual a conduta inicial?",a:["Insulina regular 0,1 U/kg/h imediata","Bicarbonato de sódio e depois insulina","Hidratação, repor K IV e adiar a insulina até o K passar de 3,3","Reduzir a hidratação para evitar edema"],c:2,e:"Com K <3,3, iniciar insulina leva o K para dentro das células e pode causar arritmia e fraqueza respiratória graves. Reponha K junto com o volume e só inicie a insulina quando passar do limite (≈3,3–3,5)."},
+  {id:"q5_2",d:5,q:"CAD com K de 5,8 mEq/L e boa diurese. Qual a conduta com o potássio?",a:["Repor 20–30 mEq/L já no primeiro frasco","Não repor K agora, iniciar insulina e dosar K a cada 2 h","Gluconato de cálcio e suspender a insulina","Resina de troca e adiar a insulina"],c:1,e:"Acima de ≈5,0–5,2, inicia-se insulina e volume sem K, monitorando a cada 2 h. Quando o K cair abaixo do limite, acrescente 20–30 mEq/L. A insulina é o que baixa o K."},
+  {id:"q5_3",d:5,q:"CAD em tratamento: após 4 h de insulina 0,1 U/kg/h, glicemia 230 mg/dL, pH 7,18, HCO₃ 11 e BHB 4,5 mmol/L. Qual a conduta?",a:["Suspender a insulina porque a glicemia normalizou","Reduzir a hidratação","Manter a insulina e associar soro glicosado","Passar para insulina SC e liberar a dieta"],c:2,e:"A cetose resolve mais devagar que a hiperglicemia. Com glicemia perto de 250 e CAD ainda ativa, mantenha a insulina e adicione glicose (SG 5–10%) para evitar hipoglicemia. A resolução se define por BHB, pH e HCO₃."},
+  {id:"q5_4",d:5,q:"CAD com pH 7,15, HCO₃ 9 mEq/L, K 4,2 mEq/L, hemodinamicamente estável. Qual a conduta quanto ao bicarbonato?",a:["Bicarbonato 100 mEq em 400 mL em 2 h","Bicarbonato em bolus de 50 mEq","Não indicado, pois o pH é ≥7,0: manter volume e insulina","Indicado porque o HCO₃ é <10"],c:2,e:"Bicarbonato só é considerado com pH <7,0 (consenso 2024). Acima disso, volume e insulina corrigem a acidose; o bicarbonato pode piorar a hipocalemia e a acidose liquórica."},
+  {id:"q5_5",d:5,q:"Qual o critério de resolução da CAD (consenso 2024)?",a:["Glicemia <200 mg/dL","BHB <0,6 mmol/L e pH ≥7,3 ou HCO₃ ≥18","Ausência de cetonúria","Ânion gap <20"],c:1,e:"Resolução = BHB <0,6 mmol/L + pH venoso ≥7,3 ou HCO₃ ≥18. A glicemia pode normalizar muito antes. É o ponto de partida para planejar a transição."},
+  {id:"q5_6",d:5,q:"CAD resolvida, paciente aceitando dieta. Como suspender a insulina IV?",a:["Suspender a infusão imediatamente e aplicar insulina SC depois","Aplicar insulina SC (basal + rápida) e manter a infusão IV por mais 1–2 h antes de suspender","Manter a infusão por 24 h","Passar para antidiabéticos orais"],c:1,e:"A insulina IV tem meia-vida de minutos: suspender sem cobertura SC provoca rebote de cetose. Sobreponha por 1–2 h (2–4 h se a basal for de ação longa)."},
+  {id:"q6_1",d:6,q:"Idoso de 78 anos, confuso, glicemia de 910 mg/dL, Na corrigido 156, osmolaridade efetiva 360 mOsm/kg, pH 7,38, HCO₃ 24 e cetonúria em traços. Qual o diagnóstico e a prioridade?",a:["CAD; bicarbonato imediato","EHH; reposição vigorosa de volume com cristaloide isotônico","EHH; bolus alto de insulina imediato","Cetoacidose alcoólica; tiamina e glicose"],c:1,e:"Glicemia muito alta, osmolaridade alta e ausência de acidose ou cetose = EHH. O déficit é grande: o volume vem primeiro; a insulina vem depois, em dose menor, com o K checado."},
+  {id:"q6_2",d:6,q:"Na 150 mEq/L e glicemia de 900 mg/dL. Qual a osmolaridade efetiva (2 × Na + glicemia ÷ 18)?",a:["300 mOsm/kg","325 mOsm/kg","350 mOsm/kg","400 mOsm/kg"],c:2,e:"2 × 150 + 900 ÷ 18 = 300 + 50 = 350 mOsm/kg, compatível com EHH."},
+  {id:"q6_3",d:6,q:"Mulher de 52 anos, DM2 em dapagliflozina e metformina, no pós-operatório de colecistectomia eletiva, em jejum e com vômitos. Glicemia 186 mg/dL, pH 7,16, HCO₃ 9, BHB 5,9 mmol/L. Qual a conduta?",a:["Descartar CAD porque a glicemia é <200","Suspender o iSGLT2 e tratar como CAD, com insulina IV, volume, K e soro glicosado","Dar bicarbonato e manter o iSGLT2","Aumentar a metformina"],c:1,e:"É CAD euglicêmica associada a iSGLT2: história de DM, cetonemia e pH <7,3. Trate com insulina e glicose desde o início, porque a glicemia não é guia."},
+  {id:"q6_4",d:6,q:"Paciente com DM2 em glimepirida, glicemia de 42 mg/dL, consciente e cooperativo. Qual a conduta?",a:["Glicose 50% IV, 50 mL","Glucagon IM","15–20 g de carboidrato VO e reavaliar em 15 min","Apenas observar"],c:2,e:"Consciente e capaz de engolir: 15–20 g de carboidrato simples VO, repetindo em 15 min se persistir <70. Como a SU tem ação prolongada, mantenha a observação e ofereça uma refeição."},
+  {id:"q6_5",d:6,q:"Paciente com glicemia de 48 mg/dL, sintomático, que se trata sozinho. Qual o nível da hipoglicemia?",a:["Nível 1","Nível 2","Nível 3","Não é hipoglicemia"],c:1,e:"Nível 1: <70 e ≥54. Nível 2: <54 (clinicamente significativa). Nível 3: evento grave, com alteração cognitiva que requer ajuda de terceiros, independentemente do valor."},
+  {id:"q6_6",d:6,q:"DM2 assintomático com relação albumina/creatinina urinária de 80 mg/g em amostra isolada. Qual a conduta?",a:["Diagnosticar nefropatia diabética e tratar sem confirmar","Descartar, pois só é alterada acima de 300 mg/g","Confirmar em 2 de 3 amostras em 3–6 meses, excluindo causas transitórias","Pedir biópsia renal"],c:2,e:"RAC ≥30 mg/g indica albuminúria, mas precisa de confirmação (2 de 3 amostras em 3–6 meses), excluindo febre, exercício, ITU e descompensação. Confirmada, trate com iSGLT2 e IECA/BRA."},
+  {id:"q7_1",d:7,q:"Mulher de 64 anos, DM2, TFG 40, RAC 300 mg/g, HbA1c de 7,9% em metformina 2 g/dia. Qual o próximo passo?",a:["Aumentar a metformina","Adicionar iSGLT2 e reduzir a dose da metformina","Trocar por glibenclamida","Iniciar pioglitazona"],c:1,e:"DRC com albuminúria: iSGLT2 pelo benefício renal e cardiovascular. Com TFG de 30–45, reduza a metformina (≈1 g/dia)."},
+  {id:"q7_2",d:7,q:"Qual a sequência correta das ações iniciais numa CAD com K de 4,2 mEq/L e pH 7,10?",a:["Bicarbonato → insulina → volume","Volume e insulina IV, com K no frasco conforme o resultado, e investigar o gatilho","Insulina em bolus → furosemida","Antibiótico → insulina → volume"],c:1,e:"Volume e insulina IV começam juntos (K ≥3,5). O K acompanha o frasco quando <5,0–5,2. O gatilho (infecção, omissão) é procurado em paralelo."},
+  {id:"q7_3",d:7,q:"Quantos dias antes de uma cirurgia eletiva a dapagliflozina deve ser suspensa?",a:["Não precisa suspender","24 horas","3 dias","14 dias"],c:2,e:"Recomenda-se suspender iSGLT2 3 dias antes de cirurgia eletiva (4 dias para ertugliflozina), reduzindo o risco de CAD euglicêmica perioperatória."},
+  {id:"q7_4",d:7,q:"Qual achado sugere CAD e não EHH?",a:["Glicemia de 800 mg/dL","Osmolaridade efetiva de 350 mOsm/kg","pH 7,1 com BHB de 6 mmol/L e ânion gap elevado","Alteração do nível de consciência"],c:2,e:"CAD é definida por cetoacidose; EHH, por hiperglicemia e hiperosmolaridade extremas sem acidose importante. Os dois podem se sobrepor."},
+  {id:"q7_5",d:7,q:"Paciente de 80 kg em esquema basal-bolus com dose total de 0,4 U/kg/dia, 50% basal. Qual a dose basal?",a:["8 U","16 U","32 U","40 U"],c:1,e:"80 × 0,4 = 32 U/dia; 50% = 16 U de basal. Os outros 16 U são divididos entre as refeições."},
+  {id:"q7_6",d:7,q:"Idosa com DRC em glibenclamida chega com glicemia de 38 mg/dL e torpor. Após glicose IV, acorda e a glicemia normaliza. Qual a conduta?",a:["Alta imediata","Observar por 24–48 h com glicemias seriadas, pois a hipoglicemia pode recorrer","Retomar a glibenclamida em dose maior","Alta com glicosímetro e retorno em 1 semana"],c:1,e:"SU de ação longa na DRC causa hipoglicemia prolongada e recorrente. Observe com glicemias seriadas e infusão de glicose se preciso; considere octreotida se refratária e suspenda o fármaco."},
+  {id:"q7_7",d:7,q:"Qual afirmação sobre os iDPP4 está correta?",a:["Reduzem MACE de forma robusta","Podem ser associados a aGLP-1 para efeito aditivo","Têm baixo risco de hipoglicemia e são neutros no peso","São a melhor opção na IC grave"],c:2,e:"Os iDPP4 têm baixo risco de hipoglicemia, são neutros no peso e têm eficácia modesta. Não associe com aGLP-1 (mesma via); saxagliptina e alogliptina aumentam o risco de IC."},
+  {id:"q7_8",d:7,q:"Qual combinação define CAD pelo consenso de 2024?",a:["Glicemia >250 mg/dL, pH <7,3 e cetonúria","Glicemia ≥200 (ou história de DM), cetonemia (BHB ≥3 mmol/L) ou cetonúria ≥2+, e pH <7,3 e/ou HCO₃ <18","pH <7,3 isoladamente","Ânion gap >12 e glicemia >250"],c:1,e:"São três critérios: hiperglicemia ≥200 ou história de DM; cetose; acidose (pH <7,3 e/ou HCO₃ <18). Essa redação admite a CAD euglicêmica."}
+];
+function qpParse(t){
+  const linhas=String(t||"").replace(/\r/g,"").split("\n").map(x=>x.trim());
+  const altRe=/^\(?([A-Ea-e])[)\.\-:]\s*(.+)$/;
+  const gabRe=/^(?:gabarito|resposta(?: correta)?|alternativa correta)\s*[:\-]?\s*(?:letra\s+)?\(?([A-Ea-e])\b/i;
+  const comRe=/^(?:coment[aá]rio|explica[cç][aã]o|justificativa)\s*[:\-]?\s*(.*)$/i;
+  const stem=[],alts=[],com=[]; let g="",modo="stem";
+  for(const ln of linhas){
+    if(!ln)continue;
+    let m=ln.match(gabRe);
+    if(m){g=m[1].toUpperCase();modo="com";const resto=ln.replace(gabRe,"").replace(/^[)\.\-:\s]+/,"").trim();if(resto)com.push(resto);continue;}
+    m=ln.match(comRe);
+    if(m){modo="com";if(m[1])com.push(m[1]);continue;}
+    const esp="ABCDE"[alts.length];
+    m=ln.match(altRe);
+    if(modo!=="com"&&esp&&m&&m[1].toUpperCase()===esp){alts.push(m[2]);modo="alt";continue;}
+    if(modo==="stem")stem.push(ln);
+    else if(modo==="alt")alts[alts.length-1]+=" "+ln;
+    else com.push(ln);
+  }
+  return {ok:stem.length>0&&alts.length>=2,q:stem.join("\n"),a:alts,g,e:com.join(" ")};
+}
+function planoOrd(n,seed){
+  const o=Array.from({length:n},(_,i)=>i); let h=0;
+  for(const ch of String(seed))h=(h*31+ch.charCodeAt(0))>>>0;
+  for(let i=n-1;i>0;i--){h=(h*1103515245+12345)>>>0;const j=h%(i+1);[o[i],o[j]]=[o[j],o[i]];}
+  return o;
+}
 function EstudosApp({userId,isMobile,onMenu,onTrocar}){
   const [cfg,setCfg]=useLS("v5_est_cfg",{nome:"Residência médica",prova:"",metaSem:20},userId);
   const [mats,setMats]=useLS("v5_est_mat",EST_SEED,userId);
@@ -1018,6 +1225,19 @@ function EstudosApp({userId,isMobile,onMenu,onTrocar}){
   const [rodando,setRodando]=useState(false);
   const [decorrido,setDecorrido]=useState(0);
   const [manual,setManual]=useState("");
+  const [plano,setPlano]=useLS("v5_est_plano",PLANO_INI,userId);
+  const [erros,setErros]=useLS("v5_est_erros",[],userId);
+  const [plts]=useLS("v4_plt",[],userId);
+  const [pAb,setPAb]=useState("");
+  const [qCur,setQCur]=useState({d:0,i:0});
+  const [casoAb,setCasoAb]=useState({});
+  const [rvE,setRvE]=useState({id:"",sel:null,show:false});
+  const [fe,setFe]=useState({tema:"",p:"",r:""});
+  const [verFila,setVerFila]=useState(false);
+  const [qpro,setQpro]=useLS("v5_est_qpro",[],userId);
+  const [qpT,setQpT]=useState({texto:"",fonte:"",tema:"",g:""});
+  const [qpAdd,setQpAdd]=useState(false);
+  const [qpS,setQpS]=useState(null);
   useEffect(()=>{
     if(!rodando)return;
     const t=setInterval(()=>{setSeg(s=>s>0?s-1:0);setDecorrido(d=>d+1);},1000);
@@ -1045,6 +1265,94 @@ function EstudosApp({userId,isMobile,onMenu,onTrocar}){
   const semana=Array.from({length:7},(_,i)=>{const ds=addDays(iniSem,i);const min=sess.filter(s=>s.data===ds).reduce((a,s)=>a+(+s.min||0),0);return {ds,min,ativo:ativos.has(ds),ehHoje:ds===hoje,lbl:["D","S","T","Q","Q","S","S"][i]};});
   const sugestoes=[...mats].map(m=>({m,pct:m.topicos.length?m.topicos.filter(t=>t.estudado).length/m.topicos.length:1,prox:m.topicos.find(t=>!t.estudado)})).filter(x=>x.prox).sort((a,b)=>a.pct-b.pct).slice(0,4);
 
+  // ── Plano de 7 dias (diabetes e CAD) ──
+  const pDia=Math.min(plano.dia||1,8);
+  const pD=PLANO_DM[pDia-1]||null;
+  const pltAuto=plts.some(x=>x.data===hoje);
+  const ehPlt=plano.plt&&plano.plt[hoje]!==undefined?plano.plt[hoje]:pltAuto;
+  const pQs=pD?PLANO_QS.filter(q=>q.d===pDia):[];
+  const pQDone=pQs.length>0&&pQs.every(q=>plano.qr[q.id]);
+  const pBDone=pD?pD.b.every(b=>plano.ck[b.id]):false;
+  const pAc=pQs.filter(q=>plano.qr[q.id]&&plano.qr[q.id].ok).length;
+  const pMin=pD?pD.b.reduce((a,b)=>a+b.min,0)+pD.qmin:0;
+  const fmtMin=m=>m>=60?Math.floor(m/60)+"h"+(m%60?String(m%60).padStart(2,"0"):""):m+" min";
+  const firstUn=pQs.findIndex(q=>!plano.qr[q.id]);
+  const qi=Math.min(qCur.d===pDia?qCur.i:Math.max(0,firstUn),Math.max(0,pQs.length-1));
+  const errosHoje=erros.filter(e=>!e.fim&&e.prox&&e.prox<=hoje);
+  const errosFila=erros.filter(e=>!e.fim);
+  const curE=rvE.id?erros.find(x=>x.id===rvE.id):errosHoje[0];
+  const achaQ=id=>PLANO_QS.find(q=>q.id===id)||qpro.find(q=>q.id===id)||null;
+  const curQ=curE&&curE.kind==="q"?achaQ(curE.qid):null;
+  const qpPrev=qpParse(qpT.texto);
+  const qpGab=qpT.g||qpPrev.g;
+  const qpPend=qpro.filter(x=>!x.ult);
+  const qpCur=qpS&&!qpS.fim?qpro.find(x=>x.id===qpS.fila[qpS.i]):null;
+  const salvarQpro=()=>{
+    const c="ABCDE".indexOf(qpGab);
+    if(!qpPrev.ok||c<0||c>=qpPrev.a.length)return;
+    setQpro([{id:uid(),q:qpPrev.q,a:qpPrev.a,c,e:qpPrev.e,fonte:qpT.fonte.trim(),tema:qpT.tema.trim(),data:hoje,fez:0,acertos:0},...qpro]);
+    setQpT({texto:"",fonte:qpT.fonte,tema:qpT.tema,g:""});
+  };
+  const iniciarQp=()=>{const f=qpPend.slice().reverse().slice(0,5).map(x=>x.id);if(f.length)setQpS({fila:f,i:0,sel:null,ok:0,er:0,fim:false});};
+  const responderQp=idx=>{
+    if(!qpCur||qpS.sel!==null)return;
+    const ok=idx===qpCur.c;
+    setQpS({...qpS,sel:idx,ok:qpS.ok+(ok?1:0),er:qpS.er+(ok?0:1)});
+    setQpro(qpro.map(x=>x.id!==qpCur.id?x:{...x,ult:hoje,fez:(x.fez||0)+1,acertos:(x.acertos||0)+(ok?1:0)}));
+    if(!ok)setErros([{id:uid(),kind:"q",qid:qpCur.id,dia:0,tema:qpCur.tema||qpCur.fonte||"Minhas questões",data:hoje,int:0,prox:addDays(hoje,1),fim:false},...erros.filter(e=>e.qid!==qpCur.id)]);
+  };
+  const proxQp=()=>{const n=qpS.i+1;setQpS(n>=qpS.fila.length?{...qpS,fim:true,sel:null}:{...qpS,i:n,sel:null});};
+  const delQp=id=>{setQpro(qpro.filter(x=>x.id!==id));setErros(erros.filter(e=>e.qid!==id));};
+  const iniciarPlano=()=>{
+    const m0=mats.find(x=>x.nome==="Clínica Médica")||mats[0];
+    const mid=m0?m0.id:"";
+    if(mid)setMats(mats.map(m=>m.id!==mid?m:{...m,topicos:[...m.topicos.filter(t=>!String(t.id).startsWith("pdm")),...PLANO_DM.map(d=>({id:"pdm"+d.n,nome:"Diabetes · Dia "+d.n+" — "+d.t,estudado:false,dataEstudo:"",revs:[]}))]}));
+    setSess(sess.filter(x=>!x.plano));
+    setErros(erros.filter(e=>e.kind!=="q"));
+    setPlano({...PLANO_INI,ativo:true,ini:hoje,mat:mid});
+  };
+  const recomecarPlano=()=>{if(window.confirm("Recomeçar o plano do dia 1? Suas respostas do plano voltam ao zero."))iniciarPlano();};
+  const togglePlt=()=>setPlano({...plano,plt:{...plano.plt,[hoje]:!ehPlt}});
+  const marcarBloco=b=>{
+    const on=!plano.ck[b.id];
+    setPlano({...plano,ck:{...plano.ck,[b.id]:on}});
+    setSess(on?[{id:uid(),data:hoje,matId:plano.mat,tipo:"estudo",min:b.min,plano:b.id},...sess]:sess.filter(x=>x.plano!==b.id));
+  };
+  const responderQ=(q,idx)=>{
+    if(plano.qr[q.id])return;
+    const ok=idx===q.c;
+    const qr={...plano.qr,[q.id]:{r:idx,ok,data:hoje}};
+    setPlano({...plano,qr});
+    setQCur({d:q.d,i:PLANO_QS.filter(x=>x.d===q.d).findIndex(x=>x.id===q.id)});
+    if(!ok)setErros([{id:uid(),kind:"q",qid:q.id,dia:q.d,tema:PLANO_DM[q.d-1].t,data:hoje,int:0,prox:addDays(hoje,1),fim:false},...erros.filter(e=>e.qid!==q.id)]);
+    const todas=PLANO_QS.filter(x=>x.d===q.d);
+    if(todas.every(x=>qr[x.id])){
+      const ac=todas.filter(x=>qr[x.id].ok).length;
+      setSess([{id:uid(),data:hoje,matId:plano.mat,tipo:"questoes",q:todas.length,ac,min:0,plano:"q"+q.d},...sess.filter(x=>x.plano!=="q"+q.d)]);
+    }
+  };
+  const concluirDia=()=>{
+    if(!(pBDone&&pQDone))return;
+    const tid="pdm"+pDia;
+    setMats(mats.map(m=>m.id!==plano.mat?m:{...m,topicos:m.topicos.map(t=>t.id!==tid||t.estudado?t:{...t,estudado:true,dataEstudo:hoje,revs:REV_DIAS.map(n=>({d:addDays(hoje,n),n,feita:false}))})}));
+    setPlano({...plano,fim:{...plano.fim,[pDia]:hoje},dia:pDia+1});
+  };
+  const avancarErro=(e,ok)=>{
+    const ni=ok?e.int+1:0;
+    const fim=ok&&ni>=PLANO_INT.length;
+    setErros(erros.map(x=>x.id!==e.id?x:{...x,int:fim?e.int:ni,fim,prox:fim?"":addDays(hoje,PLANO_INT[ni]),ult:hoje}));
+  };
+  const responderErro=idx=>{
+    if(!curE||!curQ||rvE.show)return;
+    setRvE({id:curE.id,sel:idx,show:true});
+    avancarErro(curE,idx===curQ.c);
+  };
+  const avaliarLivre=ok=>{if(!curE)return;avancarErro(curE,ok);setRvE({id:"",sel:null,show:false});};
+  const addErroLivre=()=>{
+    const pp=fe.p.trim(),rr=fe.r.trim(); if(!pp||!rr)return;
+    setErros([{id:uid(),kind:"livre",tema:fe.tema.trim(),p:pp,r:rr,data:hoje,int:0,prox:addDays(hoje,1),fim:false},...erros]);
+    setFe({tema:"",p:"",r:""});
+  };
   const marcarTopico=(mid,tid)=>setMats(mats.map(m=>m.id!==mid?m:{...m,topicos:m.topicos.map(t=>{
     if(t.id!==tid)return t;
     if(t.estudado)return {...t,estudado:false,dataEstudo:"",revs:[]};
@@ -1087,7 +1395,7 @@ function EstudosApp({userId,isMobile,onMenu,onTrocar}){
     {l:"Taxa de acerto",v:acerto===null?"—":acerto+"%",u:totQ+" questões",s:"noite",z:1.5,x:10,y:50,to:"q"},
     {l:"Sequência",v:String(streak),u:streak===1?"dia seguido":"dias seguidos",s:"veludo",z:1.4,x:30,y:20,to:"hoje"},
   ];
-  const subs=[["hoje","Hoje"],["mat","Matérias"],["rev","Revisões"+(revsHoje.length?" · "+revsHoje.length:"")],["q","Questões"],["foco","Foco"]];
+  const subs=[["hoje","Hoje"],["plano","Plano"+(errosHoje.length?" · "+errosHoje.length:"")],["mat","Matérias"],["rev","Revisões"+(revsHoje.length?" · "+revsHoje.length:"")],["q","Questões"],["foco","Foco"]];
 
   return (
     <div className="est" style={{minHeight:"100vh",background:EST_INK,position:"relative",zIndex:1,color:EST_INK,fontFamily:"'DM Sans','Segoe UI',sans-serif"}}>
@@ -1155,6 +1463,16 @@ function EstudosApp({userId,isMobile,onMenu,onTrocar}){
               </div>
             </div>))}
         </div>
+        <Card style={{background:EST_INK,color:EST_CREAM,border:"none"}}>
+          <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:14,flexWrap:"wrap"}}>
+            <div style={{minWidth:0}}>
+              <div style={{...lab,color:"rgba(244,235,217,.65)"}}>Plano · diabetes e CAD</div>
+              <div style={{...serif,fontSize:isMobile?22:26,marginTop:6,lineHeight:1.15,color:EST_CREAM}}>{!plano.ativo?"7 dias, 1h40 por dia":pD?"Dia "+pDia+": "+pD.t:"Plano concluído"}</div>
+              <div style={{fontSize:13,opacity:.8,marginTop:6}}>{!plano.ativo?"Estudo, questões no fim e revisão dos erros.":ehPlt&&pD?"Hoje é plantão: só questões.":errosHoje.length>0?errosHoje.length+(errosHoje.length===1?" erro":" erros")+" para rever hoje.":"Nenhum erro vencido hoje."}</div>
+            </div>
+            <button style={{...btnP,background:EST_CREAM,color:EST_INK}} onClick={()=>setSub("plano")}>{plano.ativo?"Abrir":"Ver o plano"}</button>
+          </div>
+        </Card>
         <div className="est-grid2">
           <Card>
             <Titulo k="Memória" t="Revisões de hoje" dir={<button style={{...btnS,padding:"8px 14px",fontSize:12}} onClick={()=>setSub("rev")}>ver todas</button>}/>
@@ -1183,6 +1501,175 @@ function EstudosApp({userId,isMobile,onMenu,onTrocar}){
               </div>))}
           </div>
         </Card>
+      </>)}
+
+      {/* ═ PLANO ═ */}
+      {sub==="plano"&&(<>
+        {!plano.ativo&&(<Card>
+          <Titulo k="Plano" t="Diabetes e CAD em 7 dias"/>
+          <div style={{fontSize:14.5,lineHeight:1.6,marginBottom:14}}>Cerca de 1h40 por dia: 3 blocos de estudo e 30 min de questões no fim. Em dia de plantão, só questões. Os erros voltam em 1, 3, 7, 14 e 30 dias.</div>
+          {PLANO_DM.map(d=><div key={d.n} style={{display:"flex",gap:12,padding:"10px 0",borderTop:"1px solid rgba(21,37,30,.08)"}}><span style={{...lab,width:46,flexShrink:0,paddingTop:3}}>Dia {d.n}</span><div style={{flex:1,fontSize:14.5,fontWeight:600}}>{d.t}</div></div>)}
+          <div style={{marginTop:16}}><button style={btnP} onClick={iniciarPlano}>Começar o dia 1</button></div>
+        </Card>)}
+
+        {plano.ativo&&pD&&(<>
+          <div style={{background:EST_INK,color:EST_CREAM,borderRadius:24,padding:isMobile?"22px 20px":"28px 30px",marginBottom:16}}>
+            <div style={{...lab,color:"rgba(244,235,217,.65)"}}>Dia {pDia} de 7 · ≈{fmtMin(ehPlt?pD.qmin:pMin)} hoje</div>
+            <div style={{...serif,fontSize:isMobile?28:36,lineHeight:1.1,marginTop:8,color:EST_CREAM}}>{pD.t}</div>
+            <div style={{display:"flex",gap:8,marginTop:16}}>{PLANO_DM.map(d=><i key={d.n} title={"Dia "+d.n} style={{width:isMobile?30:36,height:8,borderRadius:99,background:plano.fim[d.n]?EST_CREAM:d.n===pDia?"#D9A441":"rgba(244,235,217,.2)"}}/>)}</div>
+            <div style={{display:"flex",gap:10,flexWrap:"wrap",alignItems:"center",marginTop:18}}>
+              <button onClick={togglePlt} aria-pressed={ehPlt} style={chipBtn(ehPlt)}>{ehPlt?"Hoje: plantão ✓":"Hoje: sem plantão"}</button>
+              <span style={{fontSize:12,opacity:.7}}>{pltAuto?"Plantão encontrado em Finanças. Toque para mudar.":"Toque se hoje tiver plantão."}</span>
+            </div>
+            {ehPlt&&<div style={{marginTop:14,padding:"12px 14px",borderRadius:14,background:"rgba(244,235,217,.12)",fontSize:13.5,lineHeight:1.55}}>Dia de plantão: só as questões e a revisão dos erros. Os blocos de estudo do dia {pDia} esperam o próximo dia livre.</div>}
+          </div>
+
+          {!ehPlt&&(<Card>
+            <Titulo k="Estudo" t="Blocos de hoje" dir={<span style={lab}>{pD.b.filter(b=>plano.ck[b.id]).length}/{pD.b.length}</span>}/>
+            {pD.b.map((b,i)=>{const on=!!plano.ck[b.id],ab=pAb===b.id;return (
+              <div key={b.id} style={{borderTop:i?"1px solid rgba(21,37,30,.08)":"none",padding:"12px 0"}}>
+                <div style={{display:"flex",alignItems:"center",gap:12}}>
+                  <Check on={on} cor={EST_INK} onClick={()=>marcarBloco(b)}/>
+                  <div onClick={()=>setPAb(ab?"":b.id)} style={{flex:1,minWidth:0,cursor:"pointer"}}>
+                    <div style={{fontSize:15,fontWeight:600,lineHeight:1.35,textDecoration:on?"line-through":"none",opacity:on?.55:1}}>{b.t}</div>
+                    <div style={{...lab,marginTop:3,fontSize:9.5}}>{b.min} min · {ab?"ocultar roteiro":"abrir roteiro"}</div>
+                  </div>
+                </div>
+                {ab&&b.pts&&<ul style={{margin:"12px 0 0",paddingLeft:isMobile?18:38,fontSize:14,lineHeight:1.6}}>{b.pts.map((t,k)=><li key={k} style={{marginBottom:6}}>{t}</li>)}</ul>}
+                {ab&&b.casos&&<div style={{marginTop:12}}>{b.casos.map((c,k)=>{const key=b.id+k,op=!!casoAb[key];return (
+                  <div key={key} style={{padding:"12px 14px",borderRadius:14,background:"rgba(21,37,30,.05)",marginBottom:10}}>
+                    <div style={{...lab,marginBottom:6}}>Caso {k+1}</div>
+                    <div style={{fontSize:14.5,lineHeight:1.6}}>{c.c}</div>
+                    <button style={{...btnS,padding:"7px 14px",fontSize:12.5,marginTop:10}} onClick={()=>setCasoAb({...casoAb,[key]:!op})}>{op?"Ocultar resolução":"Tentar primeiro, depois ver a resolução"}</button>
+                    {op&&<ol style={{margin:"12px 0 0",paddingLeft:20,fontSize:14,lineHeight:1.6}}>{c.r.map((t,j)=><li key={j} style={{marginBottom:5}}>{t}</li>)}</ol>}
+                  </div>);})}</div>}
+              </div>);})}
+          </Card>)}
+
+          <Card>
+            <Titulo k="No fim do dia" t="Questões" dir={<span style={lab}>{pQs.filter(q=>plano.qr[q.id]).length}/{pQs.length}</span>}/>
+            {(()=>{const q=pQs[qi]; if(!q)return null; const r=plano.qr[q.id]; const ord=planoOrd(q.a.length,q.id); return (
+              <div>
+                <div style={{...lab,marginBottom:10}}>Questão {qi+1} de {pQs.length}</div>
+                <div style={{fontSize:isMobile?16:17,lineHeight:1.55,marginBottom:14}}>{q.q}</div>
+                {ord.map((oi,k)=>{const sel=!!r&&r.r===oi,cor=!!r&&oi===q.c;return (
+                  <button key={oi} disabled={!!r} onClick={()=>responderQ(q,oi)} style={{display:"block",width:"100%",textAlign:"left",padding:"12px 14px",marginBottom:8,borderRadius:14,fontSize:14.5,lineHeight:1.45,fontFamily:"'DM Sans',sans-serif",color:EST_INK,cursor:r?"default":"pointer",border:"1.5px solid "+(cor?"#3C7030":sel?"#B23F2A":"rgba(21,37,30,.2)"),background:cor?"#E3EFDB":sel?"#F8E0D9":"#fff"}}><b style={{marginRight:8}}>{"ABCDE"[k]}</b>{q.a[oi]}</button>);})}
+                {r&&<div style={{padding:"12px 14px",borderRadius:14,background:r.ok?"#E3EFDB":"#F8E0D9",fontSize:14,lineHeight:1.6,marginBottom:6}}>
+                  <div style={{fontWeight:700,color:r.ok?"#3C7030":"#B23F2A",marginBottom:4}}>{r.ok?"✓ Certo":"✗ Errado"}{!r.ok&&" · entra na revisão de amanhã"}</div>
+                  {q.e}
+                </div>}
+                <div style={{display:"flex",gap:10,marginTop:12,flexWrap:"wrap"}}>
+                  {qi>0&&<button style={btnS} onClick={()=>setQCur({d:pDia,i:qi-1})}>Anterior</button>}
+                  {qi<pQs.length-1&&<button style={r?btnP:btnS} onClick={()=>setQCur({d:pDia,i:qi+1})}>{r?"Próxima":"Pular"}</button>}
+                </div>
+              </div>);})()}
+            {pQDone&&<div style={{marginTop:16,paddingTop:14,borderTop:"1px solid rgba(21,37,30,.08)",fontSize:14.5}}><b>{pAc} de {pQs.length}</b> acertos. {pQs.length-pAc>0?"Os erros entram na revisão espaçada.":"Sem erros hoje."}</div>}
+          </Card>
+
+          {!ehPlt&&<Card>
+            {pBDone&&pQDone
+              ?<div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:14,flexWrap:"wrap"}}><div style={{fontSize:14.5}}>Blocos e questões feitos. {pDia<7?"Conclua para liberar o dia "+(pDia+1)+".":"Conclua para fechar o plano."}</div><button style={btnP} onClick={concluirDia}>Concluir o dia {pDia}</button></div>
+              :<div style={{fontSize:14,opacity:.75}}>Para concluir o dia: {!pBDone?"marque os blocos":""}{!pBDone&&!pQDone?" e ":""}{!pQDone?"responda as questões":""}.</div>}
+          </Card>}
+          {ehPlt&&pQDone&&<Card><div style={{fontSize:14.5,lineHeight:1.6}}>Questões de hoje feitas. O dia {pDia} continua aberto: os blocos de estudo ficam para o próximo dia sem plantão.</div></Card>}
+        </>)}
+
+        {plano.ativo&&!pD&&(<Card>
+          <Titulo k="Plano" t="Sete dias concluídos"/>
+          <div style={{fontSize:14.5,lineHeight:1.6}}>Você fechou o plano. Os erros continuam voltando em 1, 3, 7, 14 e 30 dias, e cada dia virou um tópico com as revisões D1, D7 e D30 em Revisões.</div>
+          <div style={{marginTop:14}}><button style={btnS} onClick={recomecarPlano}>Recomeçar do dia 1</button></div>
+        </Card>)}
+
+        <Card>
+          <Titulo k="Provas e bancos" t="Minhas questões" dir={<span style={lab}>{qpro.length} salvas · {qpPend.length} novas</span>}/>
+          {!qpS&&<div style={{fontSize:14,lineHeight:1.6,opacity:.8,marginBottom:14}}>Cole questões de provas antigas ou do seu banco de questões. As que você errar entram na revisão espaçada e voltam embaralhadas.</div>}
+          {qpS&&!qpS.fim&&qpCur&&(()=>{const ord=planoOrd(qpCur.a.length,qpCur.id);const r=qpS.sel!==null;return (
+            <div style={{marginBottom:16}}>
+              <div style={{display:"flex",justifyContent:"space-between",marginBottom:10,gap:10}}><span style={lab}>{[qpCur.fonte,qpCur.tema].filter(Boolean).join(" · ")||"Minha questão"}</span><span style={lab}>{qpS.i+1} / {qpS.fila.length}</span></div>
+              <div style={{fontSize:isMobile?16:17,lineHeight:1.55,marginBottom:14,whiteSpace:"pre-wrap"}}>{qpCur.q}</div>
+              {ord.map((oi,k)=>{const sel=r&&qpS.sel===oi,cor=r&&oi===qpCur.c;return (
+                <button key={oi} disabled={r} onClick={()=>responderQp(oi)} style={{display:"block",width:"100%",textAlign:"left",padding:"12px 14px",marginBottom:8,borderRadius:14,fontSize:14.5,lineHeight:1.45,fontFamily:"'DM Sans',sans-serif",color:EST_INK,cursor:r?"default":"pointer",border:"1.5px solid "+(cor?"#3C7030":sel?"#B23F2A":"rgba(21,37,30,.2)"),background:cor?"#E3EFDB":sel?"#F8E0D9":"#fff"}}><b style={{marginRight:8}}>{"ABCDE"[k]}</b>{qpCur.a[oi]}</button>);})}
+              {r&&<div style={{padding:"12px 14px",borderRadius:14,background:qpS.sel===qpCur.c?"#E3EFDB":"#F8E0D9",fontSize:14,lineHeight:1.6}}>
+                <div style={{fontWeight:700,color:qpS.sel===qpCur.c?"#3C7030":"#B23F2A",marginBottom:4}}>{qpS.sel===qpCur.c?"✓ Certo":"✗ Errado · entra na revisão de amanhã"}</div>{qpCur.e||"Sem comentário cadastrado."}</div>}
+              <div style={{display:"flex",gap:10,marginTop:12,flexWrap:"wrap"}}>{r&&<button style={btnP} onClick={proxQp}>{qpS.i+1>=qpS.fila.length?"Finalizar":"Próxima"}</button>}<button style={btnS} onClick={()=>setQpS(null)}>Sair</button></div>
+            </div>);})()}
+          {qpS&&qpS.fim&&<div style={{textAlign:"center",marginBottom:16}}>
+            <div style={lab}>Rodada concluída</div>
+            <div style={{...serif,fontSize:isMobile?48:60,margin:"10px 0 6px",lineHeight:1}}>{qpS.ok}<small style={{fontSize:"45%",opacity:.45}}> / {qpS.ok+qpS.er}</small></div>
+            <div style={{fontSize:13.5,opacity:.75,marginBottom:12}}>{qpS.er>0?"Os erros voltam amanhã na revisão.":"Sem erros nesta rodada."}</div>
+            <div style={{display:"flex",gap:10,justifyContent:"center",flexWrap:"wrap"}}>{qpPend.length>0&&<button style={btnP} onClick={iniciarQp}>Mais {Math.min(5,qpPend.length)}</button>}<button style={qpPend.length>0?btnS:btnP} onClick={()=>setQpS(null)}>Fechar</button></div>
+          </div>}
+          {!qpS&&<div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
+            {qpPend.length>0&&<button style={btnP} onClick={iniciarQp}>Fazer {Math.min(5,qpPend.length)}</button>}
+            <button style={qpPend.length>0?btnS:btnP} onClick={()=>setQpAdd(!qpAdd)}>{qpAdd?"Fechar":"+ Adicionar questão"}</button>
+          </div>}
+          {qpAdd&&!qpS&&<div style={{marginTop:16,paddingTop:16,borderTop:"1px solid rgba(21,37,30,.1)"}}>
+            <div style={{display:"grid",gridTemplateColumns:isMobile?"1fr":"1fr 1fr",gap:10,marginBottom:10}}>
+              <input style={inp} value={qpT.fonte} onChange={e=>setQpT({...qpT,fonte:e.target.value})} placeholder="Fonte, ex.: USP 2024"/>
+              <input style={inp} value={qpT.tema} onChange={e=>setQpT({...qpT,tema:e.target.value})} placeholder="Tema, ex.: CAD"/>
+            </div>
+            <textarea style={{...inp,minHeight:190,resize:"vertical",lineHeight:1.5}} value={qpT.texto} onChange={e=>setQpT({...qpT,texto:e.target.value,g:""})} placeholder={"Cole uma questão por vez:\nEnunciado...\nA) primeira alternativa\nB) segunda\nC) terceira\nD) quarta\nGabarito: C\nComentário: (opcional)"}/>
+            {qpT.texto.trim()&&(qpPrev.ok?<div style={{marginTop:12,padding:"12px 14px",borderRadius:14,background:"rgba(21,37,30,.05)",fontSize:13.5,lineHeight:1.55}}>
+              <div style={{...lab,marginBottom:6}}>Li {qpPrev.a.length} alternativas</div>
+              <div style={{whiteSpace:"pre-wrap",marginBottom:8}}>{qpPrev.q.length>260?qpPrev.q.slice(0,260)+"…":qpPrev.q}</div>
+              <div style={{...lab,marginBottom:6}}>Gabarito {qpGab?"· "+qpGab:"· escolha"}</div>
+              <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>{qpPrev.a.map((_,k)=>{const L="ABCDE"[k];return <button key={L} aria-pressed={qpGab===L} onClick={()=>setQpT({...qpT,g:L})} style={{width:38,height:38,borderRadius:"50%",border:"1px solid "+EST_INK,background:qpGab===L?EST_INK:"transparent",color:qpGab===L?EST_CREAM:EST_INK,fontSize:13,fontWeight:700,cursor:"pointer",fontFamily:"'DM Sans',sans-serif"}}>{L}</button>;})}</div>
+              {qpPrev.e&&<div style={{marginTop:8,opacity:.75}}>Comentário lido: {qpPrev.e.length>120?qpPrev.e.slice(0,120)+"…":qpPrev.e}</div>}
+            </div>:<div style={{marginTop:10,fontSize:12.5,color:EST_CORAL}}>Não achei as alternativas. Cada uma precisa começar com A), B), C)… em linhas separadas.</div>)}
+            <div style={{marginTop:12}}><button style={{...btnP,opacity:qpPrev.ok&&qpGab?1:.4}} disabled={!(qpPrev.ok&&qpGab)} onClick={salvarQpro}>Salvar questão</button></div>
+          </div>}
+          {qpro.length>0&&!qpS&&<div style={{marginTop:16}}>
+            {qpro.slice(0,6).map(x=>(
+              <div key={x.id} style={{display:"flex",alignItems:"center",gap:10,padding:"10px 0",borderTop:"1px solid rgba(21,37,30,.08)"}}>
+                <div style={{flex:1,minWidth:0,fontSize:13.5,lineHeight:1.4}}>{x.q.replace(/\s+/g," ").slice(0,80)}{x.q.length>80?"…":""}<div style={{...lab,fontSize:9,marginTop:3}}>{[x.fonte,x.tema].filter(Boolean).join(" · ")||"sem fonte"}{x.fez?" · "+x.acertos+"/"+x.fez+" acertos":" · nova"}</div></div>
+                <button aria-label="Excluir questão" style={{...btnS,padding:"2px 10px",fontSize:14}} onClick={()=>delQp(x.id)}>×</button>
+              </div>))}
+            {qpro.length>6&&<div style={{...lab,fontSize:9.5,marginTop:8}}>e mais {qpro.length-6}</div>}
+          </div>}
+        </Card>
+
+        {(plano.ativo||erros.length>0)&&(<Card>
+          <Titulo k="Revisão espaçada" t="Erros para rever" dir={<span style={lab}>{errosHoje.length} hoje · {errosFila.length} na fila</span>}/>
+          {curE&&(curE.kind==="q"?(curQ?(()=>{const ord=planoOrd(curQ.a.length,curQ.id+hoje);const r=rvE.show&&rvE.id===curE.id;return (
+            <div>
+              <div style={{...lab,marginBottom:8}}>{curE.tema}</div>
+              <div style={{fontSize:isMobile?16:17,lineHeight:1.55,marginBottom:14,whiteSpace:"pre-wrap"}}>{curQ.q}</div>
+              {ord.map((oi,k)=>{const sel=r&&rvE.sel===oi,cor=r&&oi===curQ.c;return (
+                <button key={oi} disabled={r} onClick={()=>responderErro(oi)} style={{display:"block",width:"100%",textAlign:"left",padding:"12px 14px",marginBottom:8,borderRadius:14,fontSize:14.5,lineHeight:1.45,fontFamily:"'DM Sans',sans-serif",color:EST_INK,cursor:r?"default":"pointer",border:"1.5px solid "+(cor?"#3C7030":sel?"#B23F2A":"rgba(21,37,30,.2)"),background:cor?"#E3EFDB":sel?"#F8E0D9":"#fff"}}><b style={{marginRight:8}}>{"ABCDE"[k]}</b>{curQ.a[oi]}</button>);})}
+              {r&&<><div style={{padding:"12px 14px",borderRadius:14,background:rvE.sel===curQ.c?"#E3EFDB":"#F8E0D9",fontSize:14,lineHeight:1.6}}>
+                <div style={{fontWeight:700,color:rvE.sel===curQ.c?"#3C7030":"#B23F2A",marginBottom:4}}>{rvE.sel===curQ.c?"✓ Certo · volta mais tarde":"✗ Errado · volta amanhã"}</div>{curQ.e||"Sem comentário cadastrado."}</div>
+                <div style={{marginTop:12}}><button style={btnP} onClick={()=>setRvE({id:"",sel:null,show:false})}>Próximo</button></div></>}
+            </div>);})():<div style={{fontSize:14}}>Questão não encontrada.</div>):(
+            <div>
+              {curE.tema&&<div style={{...lab,marginBottom:8}}>{curE.tema}</div>}
+              <div style={{fontSize:isMobile?16:17,lineHeight:1.55,marginBottom:14}}>{curE.p}</div>
+              {!(rvE.show&&rvE.id===curE.id)
+                ?<button style={btnP} onClick={()=>setRvE({id:curE.id,sel:null,show:true})}>Mostrar a resposta</button>
+                :<><div style={{padding:"12px 14px",borderRadius:14,background:"rgba(21,37,30,.06)",fontSize:14.5,lineHeight:1.6,marginBottom:12}}>{curE.r}</div>
+                  <div style={{display:"flex",gap:10,flexWrap:"wrap"}}><button style={btnP} onClick={()=>avaliarLivre(true)}>Lembrei</button><button style={btnS} onClick={()=>avaliarLivre(false)}>Errei</button></div></>}
+            </div>))}
+          {!curE&&<div style={{fontSize:14.5,lineHeight:1.6,opacity:.8}}>{errosFila.length>0?"Nenhum erro vencido hoje. O próximo volta em "+fd(errosFila.map(e=>e.prox).sort()[0]):"Ainda não há erros. Os que você errar nas questões do plano entram aqui sozinhos."}</div>}
+
+          <div style={{marginTop:22,paddingTop:18,borderTop:"1px solid rgba(21,37,30,.1)"}}>
+            <div style={{...lab,marginBottom:10}}>Anotar erro de outra questão</div>
+            <input style={{...inp,marginBottom:10}} value={fe.tema} onChange={e=>setFe({...fe,tema:e.target.value})} placeholder="Tema (opcional), ex.: CAD"/>
+            <textarea style={{...inp,minHeight:64,resize:"vertical",marginBottom:10,lineHeight:1.5}} value={fe.p} onChange={e=>setFe({...fe,p:e.target.value})} placeholder="O ponto que errei, em forma de pergunta"/>
+            <textarea style={{...inp,minHeight:64,resize:"vertical",marginBottom:12,lineHeight:1.5}} value={fe.r} onChange={e=>setFe({...fe,r:e.target.value})} placeholder="A resposta certa"/>
+            <button style={{...btnP,opacity:fe.p.trim()&&fe.r.trim()?1:.4}} disabled={!fe.p.trim()||!fe.r.trim()} onClick={addErroLivre}>Adicionar à revisão</button>
+          </div>
+
+          {errosFila.length>0&&<div style={{marginTop:18}}>
+            <button style={{...btnS,padding:"7px 14px",fontSize:12.5}} onClick={()=>setVerFila(!verFila)}>{verFila?"Ocultar a fila":"Ver a fila ("+errosFila.length+")"}</button>
+            {verFila&&errosFila.slice().sort((a,b)=>a.prox.localeCompare(b.prox)).map(e=>{const qq=e.kind==="q"?achaQ(e.qid):null;return (
+              <div key={e.id} style={{display:"flex",alignItems:"center",gap:10,padding:"10px 0",borderTop:"1px solid rgba(21,37,30,.08)"}}>
+                <div style={{flex:1,minWidth:0,fontSize:13.5,lineHeight:1.4}}>{((qq?qq.q:e.p)||"").slice(0,90)}{((qq?qq.q:e.p)||"").length>90?"…":""}</div>
+                <span style={{...lab,fontSize:9.5,whiteSpace:"nowrap"}}>{e.prox<=hoje?"hoje":fd(e.prox)}</span>
+                <button aria-label="Remover da fila" style={{...btnS,padding:"2px 10px",fontSize:14}} onClick={()=>setErros(erros.filter(x=>x.id!==e.id))}>×</button>
+              </div>);})}
+          </div>}
+        </Card>)}
+
+        {plano.ativo&&pD&&<div style={{textAlign:"center",marginTop:6}}><button style={{background:"none",border:"none",fontSize:12,textDecoration:"underline",cursor:"pointer",color:"rgba(21,37,30,.55)",fontFamily:"'DM Sans',sans-serif"}} onClick={recomecarPlano}>Recomeçar o plano do dia 1</button></div>}
       </>)}
 
       {/* ═ MATÉRIAS ═ */}
@@ -9992,6 +10479,100 @@ export default function App() {
   );
 }
 
+// ── Lista de desejos: preço por loja + busca na web com IA ─────────────────
+async function desBuscarPrecos(nome){
+  const ck=iaKey(IA_KC);
+  if(!ck)throw new Error("A busca de preços na web usa a chave do Claude. Cadastre em Menu › Chave de IA.");
+  const prompt="Pesquise na web o preço ATUAL, em reais, do produto: \""+nome+"\" em lojas brasileiras (Amazon.com.br, Mercado Livre, Magazine Luiza, Casas Bahia, Americanas, Shopee, KaBuM, lojas oficiais, farmácias ou o tipo de loja que fizer sentido para o produto). Use só preços que você realmente viu nas páginas encontradas, nunca estime nem invente. Prefira produto novo, vendido com entrega para o Brasil, e ignore anúncios de peças, capas ou acessórios. Responda SOMENTE com um array JSON, sem texto antes ou depois, de até 8 itens, no formato [{\"loja\":\"nome da loja\",\"preco\":1234.56,\"url\":\"https://...\",\"obs\":\"detalhe curto: frete, versão, vendedor\"}]. Se não achar nada confiável, responda [].";
+  const resp=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"content-type":"application/json","x-api-key":ck,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},body:JSON.stringify({model:"claude-sonnet-5-5",max_tokens:3000,tools:[{type:"web_search_20250305",name:"web_search",max_uses:5,user_location:{type:"approximate",country:"BR"}}],messages:[{role:"user",content:prompt}]})});
+  const data=await resp.json();
+  if(data.error){const m=data.error.message||"erro na API"; throw new Error(/web.?search|tool/i.test(m)?"A busca na web não está habilitada na sua conta da Anthropic ("+m.slice(0,80)+"). Dá para anotar os preços manualmente.":m);}
+  const txt=(data.content||[]).filter(c=>c.type==="text").map(c=>c.text).join("");
+  const i0=txt.indexOf("["), i1=txt.lastIndexOf("]");
+  let arr=[]; try{arr=JSON.parse(i0>=0&&i1>i0?txt.slice(i0,i1+1):"[]");}catch{throw new Error("resposta ilegível");}
+  return (Array.isArray(arr)?arr:[]).map(x=>({loja:String((x&&x.loja)||"").trim().slice(0,40),preco:Number(x&&x.preco),url:/^https?:\/\//.test(String((x&&x.url)||""))?String(x.url):"",obs:String((x&&x.obs)||"").trim().slice(0,80)})).filter(x=>x.loja&&isFinite(x.preco)&&x.preco>0).slice(0,8);
+}
+function DesejosTab({userId}){
+  const [itens,setItens]=useLS("v5_fin_desejos",[],userId);
+  const itRef=useRef(itens); itRef.current=itens;
+  const [nome,setNome]=useState(""); const [alvo,setAlvo]=useState("");
+  const [busy,setBusy]=useState(null); const [msg,setMsg]=useState({});
+  const [fm,setFm]=useState({}); const [aberto,setAberto]=useState(null);
+  const inp={background:"#fff",border:"1px solid rgba(26,18,9,.16)",borderRadius:10,padding:"9px 11px",fontSize:14,fontFamily:"'DM Sans',sans-serif",color:"#1A1209",width:"100%",minWidth:0,outline:"none"};
+  const num=v=>{const n=parseFloat(String(v||"").replace(/\./g,"").replace(",","."));return isFinite(n)?n:0;};
+  const set=(id,fn)=>setItens(itRef.current.map(i=>i.id===id?fn(i):i));
+  const novo=()=>{const n=nome.trim(); if(!n)return; setItens([{id:uid(),nome:n,alvo:num(alvo),lojas:[],comprado:false,criado:today()},...itRef.current]); setNome(""); setAlvo("");};
+  const addLoja=id=>{
+    const f=fm[id]||{}; const preco=num(f.preco); const loja=(f.loja||"").trim();
+    if(!loja||preco<=0)return;
+    const url=/^https?:\/\//.test((f.url||"").trim())?f.url.trim():"";
+    set(id,i=>{const ex=i.lojas.find(l=>l.loja.toLowerCase()===loja.toLowerCase());
+      const reg={id:ex?ex.id:uid(),loja,preco,url:url||(ex?ex.url:""),data:today(),fonte:"manual",ant:ex&&ex.preco!==preco?ex.preco:(ex?ex.ant:undefined),obs:""};
+      return {...i,lojas:ex?i.lojas.map(l=>l.id===ex.id?reg:l):[...i.lojas,reg]};});
+    setFm({...fm,[id]:{}});
+  };
+  const buscar=async it=>{
+    setBusy(it.id); setMsg({...msg,[it.id]:""});
+    try{
+      const r=await desBuscarPrecos(it.nome);
+      if(!r.length){setMsg(m=>({...m,[it.id]:"Não achei preços confiáveis. Tente um nome mais específico (marca e modelo) ou anote manualmente."}));}
+      else{
+        const hoje=today();
+        set(it.id,i=>({...i,lojas:[...i.lojas.filter(l=>l.fonte!=="ia"),...r.map(x=>{const ant=i.lojas.find(l=>l.fonte==="ia"&&l.loja.toLowerCase()===x.loja.toLowerCase());return {id:uid(),loja:x.loja,preco:x.preco,url:x.url,obs:x.obs,data:hoje,fonte:"ia",ant:ant&&ant.preco!==x.preco?ant.preco:undefined};})]}));
+        setMsg(m=>({...m,[it.id]:r.length+" preço"+(r.length>1?"s":"")+" encontrado"+(r.length>1?"s":"")+". Confirme no link da loja antes de comprar."}));
+      }
+    }catch(e){setMsg(m=>({...m,[it.id]:errAmigavel(e)}));}
+    setBusy(null);
+  };
+  const ativos=itens.filter(i=>!i.comprado), feitos=itens.filter(i=>i.comprado);
+  const card=(it)=>{
+    const ls=[...it.lojas].sort((a,b)=>a.preco-b.preco); const mn=ls[0]; const mx=ls[ls.length-1];
+    const abaixo=mn&&it.alvo>0&&mn.preco<=it.alvo; const f=fm[it.id]||{}; const ab=aberto===it.id;
+    return <div key={it.id} className="card" style={{marginBottom:12,borderLeft:"3px solid "+(abaixo?C.green:C.gold),opacity:it.comprado?.7:1}}>
+      <div style={{display:"flex",justifyContent:"space-between",gap:10,alignItems:"flex-start"}}>
+        <div style={{minWidth:0}}>
+          <div style={{fontSize:15,fontWeight:700,fontFamily:"'DM Sans',sans-serif",wordBreak:"break-word"}}>{it.nome}</div>
+          <div style={{fontSize:11,color:"rgba(26,18,9,.55)",marginTop:2}}>{it.alvo>0?"Quero pagar até "+R(it.alvo):"Sem preço-alvo"}{ls.length>1?" · diferença entre lojas "+R(mx.preco-mn.preco):""}</div>
+        </div>
+        <button onClick={()=>setItens(itRef.current.filter(i=>i.id!==it.id))} aria-label="Excluir" style={{background:"none",border:"none",color:"rgba(26,18,9,.4)",cursor:"pointer",padding:4}}><Trash2 size={14} strokeWidth={2.2}/></button>
+      </div>
+      {mn?<div style={{margin:"10px 0",padding:"10px 12px",borderRadius:12,background:abaixo?"rgba(111,149,96,.18)":"rgba(184,148,79,.14)"}}>
+        <div style={{fontSize:10,letterSpacing:".08em",textTransform:"uppercase",fontFamily:"'DM Mono',ui-monospace,monospace",color:"rgba(26,18,9,.55)"}}>Mais barato agora</div>
+        <div style={{display:"flex",alignItems:"baseline",gap:8,flexWrap:"wrap"}}><span className="num" style={{fontSize:22,fontWeight:700,color:abaixo?"#3F6B30":"#1A1209"}}>{R(mn.preco)}</span><span style={{fontSize:13,fontWeight:600}}>{mn.loja}</span>{mn.url&&<a href={mn.url} target="_blank" rel="noopener noreferrer" style={{fontSize:12,color:C.magenta,display:"inline-flex",alignItems:"center",gap:2}}>abrir <ArrowUpRight size={12}/></a>}</div>
+        {abaixo&&<div style={{fontSize:12,color:"#3F6B30",marginTop:2,fontWeight:600}}>✓ Dentro do seu preço-alvo</div>}
+        {!abaixo&&it.alvo>0&&<div style={{fontSize:12,color:"rgba(26,18,9,.6)",marginTop:2}}>Faltam {R(mn.preco-it.alvo)} para o alvo</div>}
+      </div>:<div style={{margin:"10px 0",fontSize:12.5,color:"rgba(26,18,9,.55)"}}>Nenhum preço ainda. Busque com IA ou anote um preço abaixo.</div>}
+      {ls.length>1&&<div style={{marginBottom:8}}>{ls.slice(1).map(l=><div key={l.id} style={{display:"flex",justifyContent:"space-between",gap:8,fontSize:12.5,padding:"5px 0",borderTop:"1px solid rgba(26,18,9,.07)"}}>
+        <span style={{minWidth:0}}>{l.loja}{l.url&&<> <a href={l.url} target="_blank" rel="noopener noreferrer" style={{color:C.magenta}}>↗</a></>}</span>
+        <span className="num" style={{fontWeight:600,whiteSpace:"nowrap"}}>{R(l.preco)} <span style={{fontSize:10.5,color:"rgba(26,18,9,.5)",fontWeight:400}}>+{R(l.preco-mn.preco)}</span></span></div>)}</div>}
+      {ls.length>0&&<div style={{fontSize:10.5,color:"rgba(26,18,9,.5)",marginBottom:8}}>{ls.map(l=>l.loja+" "+fd(l.data)+(l.fonte==="ia"?" (IA)":"")+(l.ant?" · antes "+R(l.ant):"")).join(" · ")}</div>}
+      {msg[it.id]&&<div style={{fontSize:12,color:"rgba(26,18,9,.7)",background:"rgba(26,18,9,.05)",borderRadius:10,padding:"8px 10px",marginBottom:8,lineHeight:1.45}}>{msg[it.id]}</div>}
+      <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+        <button onClick={()=>buscar(it)} disabled={busy===it.id} style={{background:"linear-gradient(135deg,#C8235F,#9B1448)",border:"none",borderRadius:10,padding:"9px 13px",fontSize:12.5,fontWeight:700,color:"#fff",cursor:"pointer",fontFamily:"inherit",opacity:busy===it.id?.6:1}}>{busy===it.id?"Buscando…":"Buscar preços (IA)"}</button>
+        <button onClick={()=>setAberto(ab?null:it.id)} style={{background:"rgba(26,18,9,.07)",border:"none",borderRadius:10,padding:"9px 13px",fontSize:12.5,fontWeight:600,cursor:"pointer",fontFamily:"inherit"}}>{ab?"Fechar":"+ Anotar preço"}</button>
+        <button onClick={()=>set(it.id,i=>({...i,comprado:!i.comprado}))} style={{background:"rgba(26,18,9,.07)",border:"none",borderRadius:10,padding:"9px 13px",fontSize:12.5,fontWeight:600,cursor:"pointer",fontFamily:"inherit"}}>{it.comprado?"Voltar à lista":"Comprei"}</button>
+      </div>
+      {ab&&<div style={{marginTop:10,display:"grid",gap:8}}>
+        <div style={{display:"flex",gap:8}}><input style={inp} placeholder="Loja" value={f.loja||""} onChange={e=>setFm({...fm,[it.id]:{...f,loja:e.target.value}})}/><input style={{...inp,maxWidth:130}} inputMode="decimal" placeholder="Preço" value={f.preco||""} onChange={e=>setFm({...fm,[it.id]:{...f,preco:e.target.value}})}/></div>
+        <input style={inp} placeholder="Link (opcional)" value={f.url||""} onChange={e=>setFm({...fm,[it.id]:{...f,url:e.target.value}})}/>
+        <button onClick={()=>addLoja(it.id)} style={{background:C.green,border:"none",borderRadius:10,padding:"10px",fontSize:13,fontWeight:700,color:"#fff",cursor:"pointer",fontFamily:"inherit"}}>Salvar preço</button>
+        <div style={{fontSize:11,color:"rgba(26,18,9,.5)"}}>Mesma loja de novo atualiza o preço e guarda o anterior.</div>
+      </div>}
+    </div>;
+  };
+  return <div className="fade">
+    <div className="card" style={{marginBottom:14}}>
+      <div style={{fontSize:11,fontWeight:500,letterSpacing:".08em",textTransform:"uppercase",color:"rgba(26,18,9,.55)",fontFamily:"'DM Mono',ui-monospace,monospace",marginBottom:8}}>Lista de desejos</div>
+      <div style={{display:"flex",gap:8,marginBottom:8}}><input style={inp} placeholder="O que você quer comprar? (marca e modelo ajudam)" value={nome} onChange={e=>setNome(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")novo();}}/><input style={{...inp,maxWidth:120}} inputMode="decimal" placeholder="Alvo R$" value={alvo} onChange={e=>setAlvo(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")novo();}}/></div>
+      <button onClick={novo} style={{width:"100%",background:"linear-gradient(135deg,#C8235F,#9B1448)",border:"none",borderRadius:10,padding:"10px",fontSize:13,fontWeight:700,color:"#fff",cursor:"pointer",fontFamily:"inherit"}}><Plus size={14} strokeWidth={2.5} style={{display:"inline-block",verticalAlign:"-2px"}}/> Adicionar</button>
+      <div style={{fontSize:11,color:"rgba(26,18,9,.5)",marginTop:8,lineHeight:1.5}}>A IA procura o preço nas lojas e mostra a mais barata, com link e data. Preço muda rápido: confirme na loja antes de pagar.</div>
+    </div>
+    {itens.length===0&&<div className="card" style={{textAlign:"center",padding:32,color:"rgba(26,18,9,.55)",fontSize:14}}>Sua lista está vazia</div>}
+    {ativos.map(card)}
+    {feitos.length>0&&<><div style={{fontSize:11,letterSpacing:".08em",textTransform:"uppercase",color:"rgba(26,18,9,.5)",fontFamily:"'DM Mono',ui-monospace,monospace",margin:"16px 2px 8px"}}>Já comprados · {feitos.length}</div>{feitos.map(card)}</>}
+  </div>;
+}
+
 function AppMain({user, onLogout}) {
   const userId = user.id;
   const [bgId,      setBgId]      = useLS("v4_bg",     "tartan", userId);
@@ -10822,6 +11403,7 @@ function AppMain({user, onLogout}) {
     {id:"analise",icon:"◎",label:"Análise"},
     {id:"investimentos",icon:"◎",label:"Invest."},
     {id:"objetivos",icon:"◉",label:"Objetivos"},
+    {id:"desejos",icon:"♡",label:"Desejos"},
     {id:"dividas",icon:"◷",label:"Dívidas"},
     {id:"cartoes",icon:"▭",label:"Cartões"},
     {id:"previsao",icon:"◈",label:"Previsão"},
@@ -12559,6 +13141,8 @@ function AppMain({user, onLogout}) {
             }
           </div>
         )}
+
+        {tab==="desejos"&&<DesejosTab userId={userId}/>}
 
         {/* ══ DÍVIDAS ══ */}
         {tab==="dividas"&&(
