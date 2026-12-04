@@ -174,8 +174,8 @@ const DASH_H_OLD = {
   resumo:3, semanasLivres:8, cartoes:8, graficoGastos:9,
   graficoEmpresas:9, calendario:9, recebimentos:9, ranking:10, alocacao:12, objetivos:8,
 };
-const DASH_BREAKPOINTS = {lg:996, md:768, sm:480};
-const DASH_COLS = {lg:3, md:2, sm:1};
+const DASH_BREAKPOINTS = {xl:1300, lg:996, md:768, sm:480};
+const DASH_COLS = {xl:4, lg:3, md:2, sm:1};
 
 // Gera um layout padrão (empacotamento simples por coluna mais curta) pra um dado nº de colunas
 function genDashLayout(cols, visibleIds, HH=DASH_H) {
@@ -9696,7 +9696,7 @@ function ImportacaoModal({open, onClose, onImport, cats, movsHistorico, cartoes}
 
 // ── Bloco de Notas (papel com clipe) ──────────────────────────────────────────
 function NotepadWidget({value, onChange}) {
-  const [minimizado, setMinimizado] = useState(false);
+  const [minimizado, setMinimizado] = useState(true);
 
   if(minimizado){
     return (
@@ -11486,6 +11486,7 @@ function AppMain({user, onLogout}) {
     setTimeout(()=>setTrocando(null),900);
   };
   const showCard=id=>dashCards[id]!==false;
+  const larguraMax=(!isMobile&&tab==="dashboard")?1480:1100; // Início usa a tela toda no computador
   const visibleDashIds=DASH_CARDS.filter(dc=>showCard(dc.id)&&!(dc.id==="cartoes"&&cartoes.length===0)).map(dc=>dc.id);
   const dashLayoutsResolved={};
   Object.entries(DASH_COLS).forEach(([bp,cols])=>{
@@ -11773,7 +11774,7 @@ function AppMain({user, onLogout}) {
         <div className="m-hero">
           <div className="m-hero-bg" style={bgToStyle(BG_OPTIONS.find(b=>b.id===bgId)||BG_OPTIONS[0])}/>
           <div className="m-hero-scrim"/>
-          <div className="m-hero-in">
+          <div className="m-hero-in" style={{maxWidth:larguraMax}}>
           <div className="m-hero-top" style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:22}}>
             <button onClick={()=>setSideOpen(true)} aria-label="Abrir menu" style={{background:"rgba(255,255,255,0.16)",border:"1px solid rgba(255,255,255,0.3)",borderRadius:99,width:40,height:40,cursor:"pointer",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:4.5,minHeight:40,flexShrink:0}}>
               <div style={{width:16,height:1.5,background:"#fff",borderRadius:1}}/>
@@ -11809,7 +11810,7 @@ function AppMain({user, onLogout}) {
 
       {/* TOP BAR */}
       <div className="topbar" style={{background:"rgba(255,255,255,0.78)",backdropFilter:"blur(24px) saturate(180%)",WebkitBackdropFilter:"blur(24px) saturate(180%)",borderBottom:"1px solid rgba(0,0,0,0.08)",padding:"14px 16px 12px",position:"sticky",top:0,zIndex:50,boxShadow:"0 2px 20px rgba(0,0,0,0.1)"}}>
-        <div style={{maxWidth:1100,margin:"0 auto"}}>
+        <div style={{maxWidth:larguraMax,margin:"0 auto"}}>
           <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:10}}>
             <div style={{display:"flex",alignItems:"center",gap:12}}>
               <button onClick={()=>setSideOpen(true)} style={{background:"rgba(0,0,0,0.07)",border:"1px solid rgba(0,0,0,0.12)",borderRadius:10,width:38,height:38,cursor:"pointer",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:4.5,flexShrink:0,backdropFilter:"blur(8px)"}}>
@@ -11859,13 +11860,15 @@ function AppMain({user, onLogout}) {
       {tab==="rotina"&&<RotinaApp userId={userId} isMobile={isMobile} onMenu={()=>setSideOpen(true)} onTrocar={trocarApp}/>}
       {tab==="estudos"&&<EstudosApp userId={userId} isMobile={isMobile} onMenu={()=>setSideOpen(true)} onTrocar={trocarApp}/>}
       <div className="sheet">
-      <div className="main-wrap" style={{maxWidth:1100,margin:"0 auto",padding:"14px 24px 80px",position:"relative",zIndex:1}}>
+      <div className="main-wrap" style={{maxWidth:larguraMax,margin:"0 auto",padding:"14px 24px 80px",position:"relative",zIndex:1}}>
 
         {/* ══ DASHBOARD ══ */}
         {tab==="dashboard"&&(
           <div className="fade">
+            <div style={larguraTela>=1100&&!isMobile?{display:"grid",gridTemplateColumns:"minmax(0,1.5fr) minmax(0,1fr)",gap:14,alignItems:"start"}:undefined}>
             <LancamentoRapido movs={movs} cartoes={cartoes} cats={cats} onSalvar={salvarRapido} onEditar={editarRapido}/>
             <FixosMes userId={userId} mes={selMes} movs={movs} setMovs={setMovs} cartoes={cartoes} cats={cats}/>
+            </div>
             <div style={{display:"flex",justifyContent:"flex-end",flexWrap:"wrap",gap:8,marginBottom:10}}>
               <button onClick={()=>setDashEditMode(!dashEditMode)} style={{background:dashEditMode?C.magenta:"rgba(251,249,245,0.6)",border:`1px solid ${dashEditMode?C.magenta:"rgba(0,0,0,0.12)"}`,borderRadius:12,padding:"8px 14px",fontSize:12,fontWeight:700,color:dashEditMode?"#fff":"#1A1209",cursor:"pointer",fontFamily:"'DM Sans',sans-serif",display:"flex",alignItems:"center",gap:6,boxShadow:"0 2px 8px rgba(0,0,0,0.08)"}}>
                 {dashEditMode?<Check size={14} strokeWidth={2.5}/>:<LayoutGrid size={14} strokeWidth={2.2}/>}
@@ -12272,8 +12275,8 @@ function AppMain({user, onLogout}) {
                 </ResponsiveGridLayout>
                 );
               }
-              const cw=Math.min(larguraTela,1100)-(isMobile?28:64);
-              const bp=cw>=DASH_BREAKPOINTS.lg?"lg":cw>=DASH_BREAKPOINTS.md?"md":"sm";
+              const cw=Math.min(larguraTela,larguraMax)-(isMobile?28:64);
+              const bp=cw>=DASH_BREAKPOINTS.xl?"xl":cw>=DASH_BREAKPOINTS.lg?"lg":cw>=DASH_BREAKPOINTS.md?"md":"sm";
               const ncols=DASH_COLS[bp];
               const lay=(dashLayoutsResolved[bp]||[]).filter(it=>dc[it.i]);
               const colsArr=Array.from({length:ncols},()=>[]);
