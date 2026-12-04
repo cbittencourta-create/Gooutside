@@ -9384,7 +9384,7 @@ function parseTextoBancario(text) {
   return txns;
 }
 
-function ImportacaoModal({open, onClose, onImport, cats, movsHistorico}) {
+function ImportacaoModal({open, onClose, onImport, cats, movsHistorico, cartoes}) {
   const [step,     setStep]     = useState(1);
   const [modo,     setModo]     = useState("arquivo"); // arquivo | foto
   const [loading,  setLoading]  = useState(false);
@@ -9393,12 +9393,13 @@ function ImportacaoModal({open, onClose, onImport, cats, movsHistorico}) {
   const [pdfSenha, setPdfSenha] = useState("");
   const [pedeSenha,setPedeSenha]= useState(false);
   const [txns,     setTxns]     = useState([]);
+  const [detId,    setDetId]    = useState(null);
   const [erro,     setErro]     = useState("");
 
   const CATS_DESP = (cats?.despesa||[]).map(c=>`${c.emoji} ${c.nome}`);
   const CATS_REC  = (cats?.receita||[]).map(c=>`${c.emoji} ${c.nome}`);
 
-  const reset = () => {setStep(1);setTxns([]);setErro("");setLoading(false);setPdfFile(null);setPdfSenha("");setPedeSenha(false);};
+  const reset = () => {setStep(1);setTxns([]);setDetId(null);setErro("");setLoading(false);setPdfFile(null);setPdfSenha("");setPedeSenha(false);};
 
   const applyTxns = parsed => {
     setTxns(parsed.map((t,i)=>{
@@ -9476,12 +9477,16 @@ function ImportacaoModal({open, onClose, onImport, cats, movsHistorico}) {
 
   const toggleAll = sel => setTxns(txns.map(t=>({...t,selected:sel})));
   const total    = txns.filter(t=>t.selected).length;
+  const upd=(id,patch)=>setTxns(txns.map(x=>x.id===id?{...x,...patch}:x));
+  const dividir=id=>{const i=txns.findIndex(x=>x.id===id); if(i<0)return; const t=txns[i]; const a=+(t.valor/2).toFixed(2), b=+(t.valor-a).toFixed(2); const copia={...t,id:Date.now()+Math.random(),valor:b,valorTxt:undefined,confiante:false,duplicata:false}; setTxns([...txns.slice(0,i),{...t,valor:a,valorTxt:undefined,confiante:false},copia,...txns.slice(i+1)]); setDetId(copia.id);};
+  const novoManual=()=>{const id=Date.now()+Math.random(); setTxns([...txns,{id,desc:"",valor:0,tipo:"saida",data:today(),categoria:"",confiante:false,selected:true,duplicata:false,manual:true}]); setDetId(id);};
   const totalEnt = txns.filter(t=>t.selected&&t.tipo==="entrada").reduce((s,t)=>s+t.valor,0);
   const totalSai = txns.filter(t=>t.selected&&t.tipo==="saida").reduce((s,t)=>s+t.valor,0);
 
   const confirmar = () => {
-    const selecionados = txns.filter(t=>t.selected).map(t=>({
-      id:Date.now()+Math.random(), tipo:t.tipo, descricao:t.desc, valor:t.valor, categoria:t.categoria, data:t.data||today(),
+    const selecionados = txns.filter(t=>t.selected&&t.valor>0).map(t=>({
+      id:Date.now()+Math.random(), tipo:t.tipo, descricao:(t.desc||"").trim()||"Sem descrição", valor:t.valor, categoria:t.categoria||"📦 Outros", data:t.data||today(),
+      ...(t.forma&&t.tipo==="saida"?{formaPagamento:t.forma,cartaoId:t.forma==="cartao"?(t.cartaoId||""):""}:{}),
     }));
     onImport(selecionados); reset(); onClose();
   };
@@ -9627,7 +9632,7 @@ function ImportacaoModal({open, onClose, onImport, cats, movsHistorico}) {
                     <input type="checkbox" checked={t.selected} onChange={()=>setTxns(txns.map((x,j)=>j===i?{...x,selected:!x.selected}:x))} style={{marginTop:2,cursor:"pointer",accentColor:"#B91D55"}}/>
                     <div style={{flex:1,minWidth:0}}>
                       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:4}}>
-                        <span style={{fontSize:12,fontWeight:600,color:"#1A1209",fontFamily:"'DM Sans',sans-serif",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",maxWidth:"60%"}}>{t.desc}</span>
+                        <span style={{fontSize:12,fontWeight:600,color:"#1A1209",fontFamily:"'DM Sans',sans-serif",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",maxWidth:"60%"}}>{t.desc||"(sem descrição)"}</span>
                         <span style={{fontSize:12,fontWeight:700,color:t.tipo==="entrada"?"#2D5A10":"#8B1A1A",fontFamily:"'DM Sans',sans-serif",flexShrink:0}}>{t.tipo==="entrada"?"+":"-"}{R(t.valor)}</span>
                       </div>
                       {t.duplicata&&<div style={{fontSize:9.5,fontWeight:700,color:"#1A4A6E",marginBottom:4}}>🔁 já parece estar cadastrada</div>}
@@ -9644,15 +9649,39 @@ function ImportacaoModal({open, onClose, onImport, cats, movsHistorico}) {
                         <select value={t.categoria} onChange={e=>setTxns(txns.map((x,j)=>j===i?{...x,categoria:e.target.value,confiante:true}:x))}
                           className="plt-select"
                           style={{fontSize:10,border:`1px solid ${!t.confiante?"rgba(212,168,67,0.6)":"rgba(0,0,0,0.12)"}`,borderRadius:6,padding:"1px 4px",background:!t.confiante?"rgba(212,168,67,0.15)":"transparent",color:"#1A1209",cursor:"pointer",fontFamily:"inherit",flex:1,minWidth:0,fontWeight:!t.confiante?700:400}}>
-                          <optgroup label="Despesas">{CATS_DESP.map(c=><option key={c} value={c}>{c}</option>)}</optgroup>
-                          <optgroup label="Receitas">{CATS_REC.map(c=><option key={c} value={c}>{c}</option>)}</optgroup>
+                          {!t.categoria&&<option value="">Escolher…</option>}
+                          <optgroup label="Despesas">{opcoesCategoria("saida",cats).map(c=><option key={c} value={c}>{c}</option>)}</optgroup>
+                          <optgroup label="Receitas">{opcoesCategoria("entrada",cats).map(c=><option key={c} value={c}>{c}</option>)}</optgroup>
+                          <optgroup label="Outros"><option value="🔄 Transferência">🔄 Transferência</option></optgroup>
                         </select>
+                        <button onClick={()=>setDetId(detId===t.id?null:t.id)} style={{background:"none",border:"none",padding:0,fontSize:10.5,fontWeight:700,color:"#B91D55",textDecoration:"underline",textUnderlineOffset:2,cursor:"pointer",fontFamily:"inherit"}}>{detId===t.id?"fechar":"detalhar"}</button>
                       </div>
+                      {detId===t.id&&(()=>{
+                        const ib={background:"#fff",border:"1.5px solid #DDD5C8",borderRadius:8,padding:"8px 10px",fontSize:16,color:"#1A1209",outline:"none",fontFamily:"inherit",width:"100%",minWidth:0};
+                        const pl=a=>({background:a?"#B91D55":"rgba(0,0,0,0.06)",color:a?"#fff":"#1A1209",border:"none",borderRadius:8,padding:"6px 10px",fontSize:11.5,fontWeight:700,cursor:"pointer",fontFamily:"inherit"});
+                        const lb={fontSize:9.5,fontWeight:700,letterSpacing:".06em",textTransform:"uppercase",color:"#5A4A3A",marginBottom:3};
+                        return <div style={{marginTop:10,paddingTop:10,borderTop:"1px dashed rgba(0,0,0,0.15)",display:"grid",gap:9}}>
+                          <div><div style={lb}>Descrição</div><input style={ib} value={t.desc||""} placeholder="Ex.: Mercado, almoço, plantão UPA…" onChange={e=>{const v=e.target.value; const g=t.confiante?null:guessCatSmart(v,movsHistorico,t.tipo); upd(t.id,{desc:v,...(g&&g.confiante?{categoria:g.categoria,confiante:true}:{})});}}/></div>
+                          <div style={{display:"flex",gap:8}}>
+                            <div style={{flex:1}}><div style={lb}>Valor (R$)</div><input style={ib} inputMode="decimal" value={t.valorTxt!==undefined?t.valorTxt:(t.valor?String(t.valor).replace(".",","):"")} placeholder="0,00" onChange={e=>{const v=numBR(e.target.value); upd(t.id,{valorTxt:e.target.value,valor:isFinite(v)&&v>0?v:0});}}/></div>
+                            <div style={{flex:1}}><div style={lb}>Data</div><input style={ib} type="date" value={t.data||""} onChange={e=>upd(t.id,{data:e.target.value})}/></div>
+                          </div>
+                          <div><div style={lb}>Tipo</div><div style={{display:"flex",gap:6,flexWrap:"wrap"}}>{[["saida","Despesa"],["entrada","Ganho"],["transferencia","Transferência"]].map(([v,l])=><button key={v} style={pl(t.tipo===v)} onClick={()=>{const g=v==="transferencia"?{categoria:"🔄 Transferência",confiante:true}:guessCatSmart(t.desc||"",movsHistorico,v); upd(t.id,{tipo:v,categoria:g.categoria,confiante:g.confiante,...(v!=="saida"?{forma:""}:{})});}}>{l}</button>)}</div></div>
+                          {t.tipo==="saida"&&<div><div style={lb}>Pago com</div><div style={{display:"flex",gap:6,flexWrap:"wrap"}}>{[["dinheiro","Dinheiro"],["pix","Pix"],["debito","Débito"],["cartao","Cartão"]].map(([v,l])=><button key={v} style={pl(t.forma===v)} onClick={()=>upd(t.id,{forma:t.forma===v?"":v,cartaoId:v==="cartao"?(t.cartaoId||(cartoes&&cartoes[0]?cartoes[0].id:"")):""})}>{l}</button>)}</div>
+                            {t.forma==="cartao"&&cartoes&&cartoes.length>0&&<select value={t.cartaoId||""} onChange={e=>upd(t.id,{cartaoId:e.target.value})} className="plt-select" style={{...ib,marginTop:6}}><option value="">Qual cartão?</option>{cartoes.map(c=><option key={c.id} value={c.id}>{c.nome}</option>)}</select>}</div>}
+                          <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+                            <button style={{...pl(false),flex:1}} onClick={()=>dividir(t.id)} disabled={!(t.valor>0)}>Dividir em 2 partes</button>
+                            <button style={{...pl(false),color:"#8B1A1A"}} onClick={()=>{setTxns(txns.filter(x=>x.id!==t.id));setDetId(null);}}>Remover linha</button>
+                          </div>
+                          <div style={{fontSize:10.5,color:"#5A4A3A",lineHeight:1.45}}>Dividir cria uma cópia com metade do valor, para você dar outra categoria a cada parte.</div>
+                        </div>;
+                      })()}
                     </div>
                   </div>
                 </div>
               ))}
             </div>
+            <button onClick={novoManual} style={{width:"100%",background:"rgba(0,0,0,0.06)",border:"1px dashed rgba(0,0,0,0.25)",borderRadius:10,padding:"9px",fontSize:12.5,fontWeight:700,color:"#1A1209",cursor:"pointer",fontFamily:"inherit",marginBottom:12}}>+ Adicionar lançamento que a foto não pegou</button>
             <button onClick={confirmar} disabled={total===0} style={{width:"100%",display:"flex",alignItems:"center",justifyContent:"center",gap:6,background:total===0?"rgba(0,0,0,0.1)":"#B91D55",border:"none",borderRadius:14,padding:"14px",fontSize:14,fontWeight:700,color:"#fff",cursor:total===0?"default":"pointer",fontFamily:"inherit"}}>
               <Check size={15} strokeWidth={2.5}/> Importar {total} transaç{total!==1?"ões":"ão"}
             </button>
@@ -14338,7 +14367,7 @@ function AppMain({user, onLogout}) {
         </div>
       </Modal>
 
-      <ImportacaoModal open={importOpen} onClose={()=>setImportOpen(false)} onImport={importarMovs} cats={cats} movsHistorico={movs}/>
+      <ImportacaoModal open={importOpen} onClose={()=>setImportOpen(false)} onImport={importarMovs} cats={cats} movsHistorico={movs} cartoes={cartoes}/>
 
       <SimularCompraModal open={simularOpen} onClose={()=>setSimularOpen(false)} movs={movs} dividas={dividas} objetivos={objetivos} setObjetivos={setObjetivos} mediaSaldoLivre3Meses={mediaSaldoLivre3Meses} categoriaMaiorGasto={categoriaMaiorGasto} navTo={navTo}/>
       <Modal open={!!temDinheiroPergunta} onClose={()=>setTemDinheiroPergunta(null)} title={<><CreditCard size={16} strokeWidth={2.2} style={{marginRight:6,verticalAlign:"-3px"}}/>Compra no cartão</>}>
