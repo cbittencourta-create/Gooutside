@@ -8321,6 +8321,8 @@ function RotinaApp({userId,isMobile,onMenu,onTrocar}){
   const [ajTempo,setAjTempo]=useLS("v5_rot_ajtempo",{},userId); // {data:{chaveDoBloco:inícioEmMin}} ajustes só daquele dia
   const [ajustaK,setAjustaK]=useState("");
   const [subAb,setSubAb]=useState(""); const [subIn,setSubIn]=useState({});
+  const [edTk,setEdTk]=useState(null);
+  const lk={background:"none",border:"none",padding:"2px 0",fontSize:11.5,color:"inherit",opacity:.55,cursor:"pointer",fontFamily:"'DM Sans',sans-serif",textDecoration:"underline",textUnderlineOffset:3};
   const tkInit={nome:"",ini:"",dur:30,rep:false,dias:[0,1,2,3,4,5,6],det:""};
   const [tk,setTk]=useState(tkInit);
   const dDia=addDays(hoje,diaOff);
@@ -8391,6 +8393,23 @@ function RotinaApp({userId,isMobile,onMenu,onTrocar}){
     setAjTempo({...ajTempo,[dDia]:dia});
   };
   const desfazAj=it=>{const dia={...(ajTempo[dDia]||{})};delete dia[it.k];setAjTempo({...ajTempo,[dDia]:dia});};
+  const abrirEd=it=>{const t=tarefas.find(x=>x.id===it.id); if(!t)return; setEdTk({id:t.id,k:it.k,nome:t.nome,ini:t.ini,dur:String(t.dur||30),rep:!!t.rep,dias:t.dias||[]});};
+  const salvarEd=()=>{
+    if(!edTk)return; const nome=edTk.nome.trim(); const dur=+edTk.dur;
+    if(!nome||rotMin(edTk.ini)===null||!(dur>0)||(edTk.rep&&!edTk.dias.length))return;
+    setTarefas(tarefas.map(x=>x.id===edTk.id?{...x,nome,ini:edTk.ini,dur,...(edTk.rep?{dias:edTk.dias}:{})}:x));
+    const dia={...(ajTempo[dDia]||{})}; if(dia[edTk.k]!=null){delete dia[edTk.k];setAjTempo({...ajTempo,[dDia]:dia});}
+    setEdTk(null);
+  };
+  const edForm=()=><div onClick={e=>e.stopPropagation()} style={{display:"grid",gap:8}}>
+    <input style={{...inp,padding:"8px 12px"}} value={edTk.nome} aria-label="Nome do bloco" onChange={e=>setEdTk({...edTk,nome:e.target.value})} onKeyDown={e=>{if(e.key==="Enter")salvarEd();}}/>
+    <div style={{display:"flex",gap:8}}>
+      <input type="time" style={{...inp,padding:"8px 10px",fontSize:15,flex:"1 1 150px"}} aria-label="Começa às" value={edTk.ini} onChange={e=>setEdTk({...edTk,ini:e.target.value})}/>
+      <input type="number" inputMode="numeric" min="5" step="5" style={{...inp,padding:"8px 10px",fontSize:15,flex:"1 1 70px"}} aria-label="Duração em minutos" value={edTk.dur} onChange={e=>setEdTk({...edTk,dur:e.target.value})}/>
+    </div>
+    {edTk.rep&&<div><div style={{...lab,fontSize:9.5,marginBottom:6,color:"inherit",opacity:.7}}>repete em todos esses dias</div><div style={{display:"flex",gap:5,flexWrap:"wrap"}}>{[0,1,2,3,4,5,6].map(n=><button key={n} style={{...pill(edTk.dias.includes(n)),height:30,padding:"0 10px",fontSize:12}} onClick={()=>setEdTk({...edTk,dias:edTk.dias.includes(n)?edTk.dias.filter(x=>x!==n):[...edTk.dias,n]})}>{ROT_DNOME[n]}</button>)}</div></div>}
+    <div style={{display:"flex",gap:8}}><button style={{...btnP,padding:"8px 16px",fontSize:12.5}} onClick={salvarEd}>Salvar</button><button style={{...btnS,padding:"7px 14px",fontSize:12.5}} onClick={()=>setEdTk(null)}>Cancelar</button></div>
+  </div>;
   const toggleSub=sid=>{const a=diaLog[dDia]||[];setDiaLog({...diaLog,[dDia]:a.includes(sid)?a.filter(x=>x!==sid):[...a,sid]});};
   const addSub=tid=>{const t=(subIn[tid]||"").trim(); if(!t)return; setTarefas(tarefas.map(x=>x.id===tid?{...x,sub:[...(x.sub||[]),{id:uid(),t}]}:x)); setSubIn({...subIn,[tid]:""});};
   const remSub=(tid,sid)=>setTarefas(tarefas.map(x=>x.id===tid?{...x,sub:(x.sub||[]).filter(y=>y.id!==sid)}:x));
@@ -8399,18 +8418,18 @@ function RotinaApp({userId,isMobile,onMenu,onTrocar}){
     return <div onClick={e=>e.stopPropagation()} style={{marginTop:10,borderTop:"1px solid rgba(var(--rot-rgb),.18)",paddingTop:8}}>
       {lista.length>0&&<div style={{...lab,fontSize:9.5,marginBottom:2,color:"inherit",opacity:.7}}>{nf} de {lista.length} · detalhes</div>}
       {lista.map(sb=>{const f=fe.includes(sb.id);return <div key={sb.id} style={{display:"flex",alignItems:"flex-start",gap:9,padding:"6px 0"}}>
-        <button role="checkbox" aria-checked={f} aria-label={sb.t} onClick={()=>toggleSub(sb.id)} style={{width:20,height:20,borderRadius:6,flexShrink:0,marginTop:1,cursor:"pointer",border:"2px solid "+(f?T.ink:"rgba(var(--rot-rgb),.4)"),background:f?T.ink:"transparent",color:T.sheet,fontSize:12,fontWeight:700,lineHeight:1,padding:0}}>{f?"✓":""}</button>
+        <button role="checkbox" aria-checked={f} aria-label={sb.t} onClick={()=>toggleSub(sb.id)} style={{width:16,height:16,borderRadius:5,flexShrink:0,marginTop:2,cursor:"pointer",border:"1.5px solid "+(f?T.ink:"rgba(var(--rot-rgb),.35)"),background:f?T.ink:"transparent",color:T.sheet,fontSize:10,fontWeight:700,lineHeight:1,padding:0}}>{f?"✓":""}</button>
         <span style={{flex:1,fontSize:14.5,lineHeight:1.35,wordBreak:"break-word",textDecoration:f?"line-through":"none",opacity:f?.55:1}}>{sb.t}</span>
         <button aria-label="Remover detalhe" onClick={()=>remSub(it.id,sb.id)} style={{background:"none",border:"none",opacity:.4,cursor:"pointer",fontSize:15,padding:"0 4px",color:"inherit"}}>×</button>
       </div>;})}
       {(abre||lista.length>0)?<input autoFocus={abre&&lista.length===0} placeholder="+ detalhe (Enter para adicionar)" value={subIn[it.id]||""} onChange={e=>setSubIn({...subIn,[it.id]:e.target.value})} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();addSub(it.id);}}} style={{...inp,marginTop:4,padding:"8px 12px"}}/>
-        :<button style={{...btnS,padding:"4px 10px",fontSize:11.5,opacity:.75}} onClick={()=>setSubAb(it.k)}>+ detalhes</button>}
+        :<button style={lk} onClick={()=>setSubAb(it.k)}>+ detalhes</button>}
     </div>;
   };
   const ctrl=it=>{
     const aberto=ajustaK===it.k; const mb={...btnS,padding:"4px 10px",fontSize:11.5};
     return <div onClick={e=>e.stopPropagation()} style={{marginTop:8,display:"flex",gap:6,flexWrap:"wrap",alignItems:"center"}}>
-      {!aberto?<button style={{...mb,opacity:.75}} onClick={()=>setAjustaK(it.k)}>⏱ Ajustar horário</button>:<>
+      {!aberto?<button style={lk} onClick={()=>setAjustaK(it.k)}>Ajustar horário</button>:<>
         <button style={mb} onClick={()=>setIni(it,it.ini-15,false)}>−15 min</button>
         <button style={mb} onClick={()=>setIni(it,it.ini+15,true)}>+15 min e seguintes</button>
         {ehHoje&&<button style={mb} onClick={()=>setIni(it,nowMin,false)}>Começar agora</button>}
@@ -8641,19 +8660,20 @@ function RotinaApp({userId,isMobile,onMenu,onTrocar}){
               </div>);}
             const it=r.it, dur=r.b-r.a, alt=Math.min(170,Math.max(64,dur));
             const agoraDentro=ehHoje&&it.ini<=nowMin&&nowMin<it.fim; const passado=ehHoje&&it.fim<=nowMin;
-            const cor=it.tipo==="plt"?{bg:T.ink,fg:T.sheet}:(it.tipo==="tar"?{bg:"#E9DDB8",fg:T.ink}:{bg:"#fff",fg:T.ink});
+            const cor=it.tipo==="plt"?{bg:T.ink,fg:T.sheet}:(it.tipo==="tar"?{bg:"rgba(var(--rot-rgb),.06)",fg:T.ink}:{bg:"transparent",fg:T.ink});
             return (
               <div key={it.k} style={{display:"flex",gap:10,marginBottom:6}}>
                 <div style={{width:50,textAlign:"right",flexShrink:0}}><div style={{...lab,color:T.ink,fontWeight:700}}>{rotHora(it.ini)}</div><div style={{...lab,fontSize:9,marginTop:2}}>{rotHora(it.fim)}</div></div>
                 {colRail}
-                <div onClick={it.tipo!=="plt"?()=>alternarItem(it):undefined} style={{flex:1,minHeight:alt,background:cor.bg,color:cor.fg,border:it.tipo==="hab"?"1px solid rgba(var(--rot-rgb),.14)":"none",borderRadius:16,padding:"12px 14px",cursor:it.tipo!=="plt"?"pointer":"default",opacity:passado&&!it.feito&&it.tipo==="plt"?.7:1,boxShadow:agoraDentro?"0 0 0 2px #C4622D":"none",position:"relative"}}>
+                <div style={{flex:1,minHeight:alt,background:cor.bg,color:cor.fg,border:it.tipo==="hab"?"1px solid rgba(var(--rot-rgb),.14)":"none",borderRadius:14,padding:"12px 14px",opacity:it.feito&&it.tipo!=="plt"?.55:(passado&&!it.feito&&it.tipo==="plt"?.7:1),boxShadow:agoraDentro?"0 0 0 2px #C4622D":"none",position:"relative"}}>
                   <div style={{display:"flex",gap:10,alignItems:"flex-start"}}>
-                    {it.tipo!=="plt"&&<span aria-hidden="true" style={{width:24,height:24,borderRadius:"50%",flexShrink:0,border:"2px solid "+(it.feito?T.ink:"rgba(var(--rot-rgb),.4)"),background:it.feito?T.ink:"transparent",color:T.sheet,display:"inline-flex",alignItems:"center",justifyContent:"center",fontSize:13,fontWeight:700}}>{it.feito?"✓":""}</span>}
-                    <div style={{flex:1,minWidth:0}}>
-                      <div style={{fontSize:15.5,fontWeight:600,lineHeight:1.3,wordBreak:"break-word",textDecoration:it.feito?"line-through":"none",opacity:it.feito?.6:1}}>{it.nome}</div>
+                    {it.tipo!=="plt"&&<button role="checkbox" aria-checked={!!it.feito} aria-label={"Concluir "+it.nome} onClick={()=>alternarItem(it)} style={{width:30,height:30,margin:"-5px -6px -5px -6px",background:"none",border:"none",padding:0,cursor:"pointer",flexShrink:0,display:"inline-flex",alignItems:"center",justifyContent:"center"}}><span style={{width:18,height:18,borderRadius:"50%",border:"1.5px solid "+(it.feito?T.ink:"rgba(var(--rot-rgb),.35)"),background:it.feito?T.ink:"transparent",color:T.sheet,display:"inline-flex",alignItems:"center",justifyContent:"center",fontSize:10,fontWeight:700,lineHeight:1}}>{it.feito?"✓":""}</span></button>}
+                    {edTk&&edTk.id===it.id&&it.tipo==="tar"?<div style={{flex:1,minWidth:0}}>{edForm()}</div>:<div style={{flex:1,minWidth:0}}>
+                      <div style={{fontSize:15.5,fontWeight:it.tipo==="plt"?600:500,lineHeight:1.3,wordBreak:"break-word",textDecoration:it.feito?"line-through":"none"}}>{it.nome}</div>
                       <div style={{...lab,fontSize:9.5,marginTop:4,color:"inherit",opacity:.7,whiteSpace:"normal",textTransform:"none",letterSpacing:".02em"}}>{rotDur(it.fim-it.ini)}{it.tipo==="hab"?" · hábito":(it.rep?" · repete":"")}{it.nota?" · "+it.nota:""}{agoraDentro?" · faltam "+rotDur(it.fim-nowMin):""}{r.conflito?" · sobrepõe outro bloco":""}</div>
-                    </div>
-                    {it.tipo==="tar"&&(conf2===it.k?<button style={{...btnS,padding:"4px 10px",fontSize:11.5,color:"#A8321E",borderColor:"#A8321E",background:"#fff"}} onClick={e=>{e.stopPropagation();setTarefas(tarefas.filter(x=>x.id!==it.id));setConf2("");}}>Excluir?</button>:<button aria-label="Excluir bloco" style={{...btnS,padding:"2px 9px",fontSize:13,opacity:.6}} onClick={e=>{e.stopPropagation();setConf2(it.k);}}>×</button>)}
+                    </div>}
+                    {it.tipo==="tar"&&!(edTk&&edTk.id===it.id)&&<button aria-label="Editar bloco" style={{background:"none",border:"none",opacity:.45,cursor:"pointer",fontSize:14,color:"inherit",padding:"0 4px"}} onClick={()=>abrirEd(it)}>✎</button>}
+                    {it.tipo==="tar"&&!(edTk&&edTk.id===it.id)&&(conf2===it.k?<button style={{...btnS,padding:"4px 10px",fontSize:11.5,color:"#A8321E",borderColor:"#A8321E",background:"#fff"}} onClick={e=>{e.stopPropagation();setTarefas(tarefas.filter(x=>x.id!==it.id));setConf2("");}}>Excluir?</button>:<button aria-label="Excluir bloco" style={{background:"none",border:"none",opacity:.45,cursor:"pointer",fontSize:16,color:"inherit",padding:"0 4px"}} onClick={e=>{e.stopPropagation();setConf2(it.k);}}>×</button>)}
                   </div>
                   {it.tipo==="tar"&&detBloco(it)}
                   {it.tipo!=="plt"&&ctrl(it)}
