@@ -8160,6 +8160,23 @@ const rotMin=t=>{const m=/^(\d{1,2}):(\d{2})/.exec(t||"");return m?(+m[1])*60+(+
 const rotHora=m=>{const x=Math.max(0,Math.min(1440,Math.round(m)));return String(Math.floor(x/60)%24).padStart(2,"0")+":"+String(x%60).padStart(2,"0");};
 const rotDur=m=>{const x=Math.round(m);if(x<60)return x+" min";const h=Math.floor(x/60),r=x%60;return r?h+" h "+r+" min":h+" h";};
 const ROT_DURS=[15,30,45,60,90,120];
+// cores suaves para os blocos da linha do tempo (bg = fundo do bloco, ac = detalhe/ponto)
+const ROT_CORES=[
+  {k:"sage",nm:"Verde sálvia",bg:"#E3EBDB",ac:"#7C9163"},
+  {k:"butter",nm:"Manteiga",bg:"#F6EBC8",ac:"#C9A13B"},
+  {k:"peach",nm:"Pêssego",bg:"#F9E0D1",ac:"#D98A62"},
+  {k:"rose",nm:"Rosa",bg:"#F5DADF",ac:"#C9708A"},
+  {k:"lavender",nm:"Lavanda",bg:"#E7E1F1",ac:"#8A78B5"},
+  {k:"sky",nm:"Céu",bg:"#DBE9F0",ac:"#5F93AE"},
+  {k:"sand",nm:"Areia",bg:"#EEE6D7",ac:"#A8957A"},
+];
+const rotCor=(k,def)=>ROT_CORES.find(c=>c.k===k)||ROT_CORES.find(c=>c.k===def)||ROT_CORES[0];
+function RotSwatches({val,def,onPick}){
+  const sel=val||def;
+  return <div role="radiogroup" aria-label="Cor" style={{display:"flex",gap:9,flexWrap:"wrap"}}>
+    {ROT_CORES.map(c=><button key={c.k} role="radio" aria-checked={sel===c.k} aria-label={c.nm} title={c.nm} onClick={e=>{e.stopPropagation();onPick(c.k);}} style={{width:28,height:28,borderRadius:"50%",background:c.bg,border:"2px solid "+(sel===c.k?c.ac:"rgba(0,0,0,.08)"),cursor:"pointer",padding:0,display:"inline-flex",alignItems:"center",justifyContent:"center"}}>{sel===c.k&&<span style={{width:9,height:9,borderRadius:"50%",background:c.ac}}/>}</button>)}
+  </div>;
+}
 const ROT_TREINOS=["Força","Cardio","Mobilidade","Outro"];
 const ROT_TURNOS=[["","Sem marcação"],["folga","Folga"],["dia","Plantão de dia"],["noite","Plantão de noite"],["transp","Transporte"],["estudo","Dia de estudo"]];
 const ROT_MODELO_PELE=[
@@ -8198,7 +8215,7 @@ function RotinaApp({userId,isMobile,onMenu,onTrocar}){
   const [cfg,setCfg]=useLS("v5_rot_cfg",{manha:"07:00",tarde:"14:00",noite:"21:30"},userId);
   const [jor,setJor]=useLS("v5_rot_jor",null,userId);
   const [sub,setSub]=useState("hoje");
-  const hfInit={nome:"",per:"manha",apos:"",min:"",hora:"",dias:[0,1,2,3,4,5,6]};
+  const hfInit={nome:"",per:"manha",apos:"",min:"",hora:"",dias:[0,1,2,3,4,5,6],cor:""};
   const [hf,setHf]=useState(hfInit);
   const [editId,setEditId]=useState(null);
   const [conf,setConf]=useState("");
@@ -8222,12 +8239,12 @@ function RotinaApp({userId,isMobile,onMenu,onTrocar}){
   };
   const salvarHab=()=>{
     const nome=hf.nome.trim(); if(!nome||!hf.dias.length)return;
-    const item={nome,per:hf.per,apos:hf.apos&&hf.apos!==editId?hf.apos:"",min:+hf.min>0?+hf.min:0,hora:hf.hora||"",dias:hf.dias,ativo:true};
+    const item={nome,per:hf.per,apos:hf.apos&&hf.apos!==editId?hf.apos:"",min:+hf.min>0?+hf.min:0,hora:hf.hora||"",dias:hf.dias,cor:hf.cor||"",ativo:true};
     if(editId)setHabs(habs.map(h=>h.id===editId?{...h,...item}:h));
     else setHabs([...habs,{id:uid(),criado:hoje,...item}]);
     setHf(hfInit); setEditId(null);
   };
-  const editar=h=>{setEditId(h.id);setHf({nome:h.nome,per:h.per,apos:h.apos||"",min:h.min?String(h.min):"",hora:h.hora||"",dias:h.dias||[0,1,2,3,4,5,6]});try{window.scrollTo({top:0,behavior:"smooth"});}catch{ /* sem scroll */ }};
+  const editar=h=>{setEditId(h.id);setHf({nome:h.nome,per:h.per,apos:h.apos||"",min:h.min?String(h.min):"",hora:h.hora||"",dias:h.dias||[0,1,2,3,4,5,6],cor:h.cor||""});try{window.scrollTo({top:0,behavior:"smooth"});}catch{ /* sem scroll */ }};
   const excluir=id=>{setHabs(habs.filter(h=>h.id!==id).map(h=>h.apos===id?{...h,apos:""}:h));setConf("");};
   const modelo=()=>{
     const ids={}; ROT_MODELO.forEach(m=>{ids[m.k]=uid();});
@@ -8323,7 +8340,7 @@ function RotinaApp({userId,isMobile,onMenu,onTrocar}){
   const [subAb,setSubAb]=useState(""); const [subIn,setSubIn]=useState({});
   const [edTk,setEdTk]=useState(null);
   const lk={background:"none",border:"none",padding:"2px 0",fontSize:11.5,color:"inherit",opacity:.55,cursor:"pointer",fontFamily:"'DM Sans',sans-serif",textDecoration:"underline",textUnderlineOffset:3};
-  const tkInit={nome:"",ini:"",dur:30,rep:false,dias:[0,1,2,3,4,5,6],det:""};
+  const tkInit={nome:"",ini:"",dur:30,rep:false,dias:[0,1,2,3,4,5,6],det:"",cor:""};
   const [tk,setTk]=useState(tkInit);
   const dDia=addDays(hoje,diaOff);
   const ehHoje=dDia===hoje;
@@ -8339,8 +8356,8 @@ function RotinaApp({userId,isMobile,onMenu,onTrocar}){
     plts.filter(x=>x.data===addDays(d,-1)&&rotMin(x.horaInicio)!==null&&rotMin(x.horaFim)!==null&&rotMin(x.horaFim)<=rotMin(x.horaInicio)).forEach(x=>{
       out.push({k:"pc"+x.id,tipo:"plt",nome:"Plantão"+(x.empresa?" · "+x.empresa:""),ini:0,fim:rotMin(x.horaFim),nota:"continuação do plantão de ontem"});
     });
-    ativosEm(d).filter(h=>rotMin(h.hora)!==null).forEach(h=>{const i0=rotMin(h.hora),o=(ajTempo[d]||{})["h"+h.id],ini=o!=null?o:i0;out.push({k:"h"+h.id,tipo:"hab",id:h.id,nome:h.nome,ini,fim:Math.min(1440,ini+(h.min||10)),orig:i0,ajust:o!=null,feito:(log[d]||[]).includes(h.id)});});
-    tarefas.filter(t=>t.rep?(t.dias||[]).includes(dow(d)):t.data===d).forEach(t=>{const i0=rotMin(t.ini);if(i0===null)return;const o=(ajTempo[d]||{})["t"+t.id],ini=o!=null?o:i0;out.push({k:"t"+t.id,tipo:"tar",id:t.id,nome:t.nome,ini,fim:Math.min(1440,ini+(t.dur||30)),orig:i0,ajust:o!=null,sub:t.sub||[],feito:(diaLog[d]||[]).includes(t.id),rep:!!t.rep});});
+    ativosEm(d).filter(h=>rotMin(h.hora)!==null).forEach(h=>{const i0=rotMin(h.hora),o=(ajTempo[d]||{})["h"+h.id],ini=o!=null?o:i0;out.push({k:"h"+h.id,tipo:"hab",id:h.id,nome:h.nome,cor:h.cor,ini,fim:Math.min(1440,ini+(h.min||10)),orig:i0,ajust:o!=null,feito:(log[d]||[]).includes(h.id)});});
+    tarefas.filter(t=>t.rep?(t.dias||[]).includes(dow(d)):t.data===d).forEach(t=>{const i0=rotMin(t.ini);if(i0===null)return;const o=(ajTempo[d]||{})["t"+t.id],ini=o!=null?o:i0;out.push({k:"t"+t.id,tipo:"tar",id:t.id,nome:t.nome,cor:t.cor,ini,fim:Math.min(1440,ini+(t.dur||30)),orig:i0,ajust:o!=null,sub:t.sub||[],feito:(diaLog[d]||[]).includes(t.id),rep:!!t.rep});});
     return out.sort((a,b)=>a.ini-b.ini||a.fim-b.fim);
   };
   const itensD=itensDoDia(dDia);
@@ -8383,7 +8400,7 @@ function RotinaApp({userId,isMobile,onMenu,onTrocar}){
   const salvarTarefa=()=>{
     const nome=tk.nome.trim(); if(!nome||rotMin(tk.ini)===null||(tk.rep&&!tk.dias.length))return;
     const sub=(tk.det||"").split("\n").map(x=>x.replace(/^\s*(?:[-•*☐✓]\s*)?(?:\[[ xX]?\]\s*)?/,"").trim()).filter(Boolean).slice(0,30).map(t=>({id:uid(),t}));
-    setTarefas([...tarefas,{id:uid(),nome,ini:tk.ini,dur:+tk.dur>0?+tk.dur:30,...(sub.length?{sub}:{}),...(tk.rep?{rep:true,dias:tk.dias}:{data:dDia})}]);
+    setTarefas([...tarefas,{id:uid(),nome,ini:tk.ini,dur:+tk.dur>0?+tk.dur:30,...(sub.length?{sub}:{}),...(tk.cor?{cor:tk.cor}:{}),...(tk.rep?{rep:true,dias:tk.dias}:{data:dDia})}]);
     setTk({...tkInit,ini:""});
   };
   const setIni=(it,ni,casc)=>{
@@ -8393,11 +8410,11 @@ function RotinaApp({userId,isMobile,onMenu,onTrocar}){
     setAjTempo({...ajTempo,[dDia]:dia});
   };
   const desfazAj=it=>{const dia={...(ajTempo[dDia]||{})};delete dia[it.k];setAjTempo({...ajTempo,[dDia]:dia});};
-  const abrirEd=it=>{const t=tarefas.find(x=>x.id===it.id); if(!t)return; setEdTk({id:t.id,k:it.k,nome:t.nome,ini:t.ini,dur:String(t.dur||30),rep:!!t.rep,dias:t.dias||[]});};
+  const abrirEd=it=>{const t=tarefas.find(x=>x.id===it.id); if(!t)return; setEdTk({id:t.id,k:it.k,nome:t.nome,ini:t.ini,dur:String(t.dur||30),rep:!!t.rep,dias:t.dias||[],cor:t.cor||""});};
   const salvarEd=()=>{
     if(!edTk)return; const nome=edTk.nome.trim(); const dur=+edTk.dur;
     if(!nome||rotMin(edTk.ini)===null||!(dur>0)||(edTk.rep&&!edTk.dias.length))return;
-    setTarefas(tarefas.map(x=>x.id===edTk.id?{...x,nome,ini:edTk.ini,dur,...(edTk.rep?{dias:edTk.dias}:{})}:x));
+    setTarefas(tarefas.map(x=>x.id===edTk.id?{...x,nome,ini:edTk.ini,dur,cor:edTk.cor||"",...(edTk.rep?{dias:edTk.dias}:{})}:x));
     const dia={...(ajTempo[dDia]||{})}; if(dia[edTk.k]!=null){delete dia[edTk.k];setAjTempo({...ajTempo,[dDia]:dia});}
     setEdTk(null);
   };
@@ -8407,6 +8424,7 @@ function RotinaApp({userId,isMobile,onMenu,onTrocar}){
       <input type="time" style={{...inp,padding:"8px 10px",fontSize:15,flex:"1 1 150px"}} aria-label="Começa às" value={edTk.ini} onChange={e=>setEdTk({...edTk,ini:e.target.value})}/>
       <input type="number" inputMode="numeric" min="5" step="5" style={{...inp,padding:"8px 10px",fontSize:15,flex:"1 1 70px"}} aria-label="Duração em minutos" value={edTk.dur} onChange={e=>setEdTk({...edTk,dur:e.target.value})}/>
     </div>
+    <RotSwatches val={edTk.cor} def="butter" onPick={c=>setEdTk({...edTk,cor:c})}/>
     {edTk.rep&&<div><div style={{...lab,fontSize:9.5,marginBottom:6,color:"inherit",opacity:.7}}>repete em todos esses dias</div><div style={{display:"flex",gap:5,flexWrap:"wrap"}}>{[0,1,2,3,4,5,6].map(n=><button key={n} style={{...pill(edTk.dias.includes(n)),height:30,padding:"0 10px",fontSize:12}} onClick={()=>setEdTk({...edTk,dias:edTk.dias.includes(n)?edTk.dias.filter(x=>x!==n):[...edTk.dias,n]})}>{ROT_DNOME[n]}</button>)}</div></div>}
     <div style={{display:"flex",gap:8}}><button style={{...btnP,padding:"8px 16px",fontSize:12.5}} onClick={salvarEd}>Salvar</button><button style={{...btnS,padding:"7px 14px",fontSize:12.5}} onClick={()=>setEdTk(null)}>Cancelar</button></div>
   </div>;
@@ -8553,6 +8571,8 @@ function RotinaApp({userId,isMobile,onMenu,onTrocar}){
           <input type="time" style={{...inp,marginTop:8,width:160}} value={hf.hora} onChange={e=>setHf({...hf,hora:e.target.value})}/>
           <div style={{...lab,marginTop:14}}>Tempo estimado (opcional)</div>
           <input type="number" inputMode="numeric" min="0" style={{...inp,marginTop:8,width:140}} value={hf.min} placeholder="min" onChange={e=>setHf({...hf,min:e.target.value})}/>
+          <div style={{...lab,marginTop:14,marginBottom:8}}>Cor na linha do tempo</div>
+          <RotSwatches val={hf.cor} def="sage" onPick={c=>setHf({...hf,cor:c})}/>
           <div style={{display:"flex",gap:10,flexWrap:"wrap",marginTop:18,alignItems:"center"}}>
             <button style={{...btnP,opacity:hf.nome.trim()&&hf.dias.length?1:.4}} disabled={!hf.nome.trim()||!hf.dias.length} onClick={salvarHab}>{editId?"Salvar alterações":"Adicionar hábito"}</button>
             {habs.length===0&&<button style={btnS} onClick={modelo}>Usar o modelo pronto</button>}
@@ -8639,7 +8659,7 @@ function RotinaApp({userId,isMobile,onMenu,onTrocar}){
           {linhasDia.length===0&&<Vazio>Nada marcado. Adicione um bloco abaixo ou dê um horário a um hábito na aba Hábitos.</Vazio>}
           {linhasDia.map((r,i)=>{
             const colRail=<div style={{width:14,display:"flex",flexDirection:"column",alignItems:"center",flexShrink:0}}>
-              <span style={{width:r.t==="item"?12:8,height:r.t==="item"?12:8,borderRadius:"50%",marginTop:r.t==="item"?4:6,background:r.t==="agora"?"#C4622D":(r.t==="item"?(r.it.tipo==="plt"?T.ink:(r.it.tipo==="tar"?"#C08A2D":"#7A8C5E")):"transparent"),border:r.t==="gap"?"1.5px solid rgba(var(--rot-rgb),.3)":"none"}}/>
+              <span style={{width:r.t==="item"?12:8,height:r.t==="item"?12:8,borderRadius:"50%",marginTop:r.t==="item"?4:6,background:r.t==="agora"?"#C4622D":(r.t==="item"?(r.it.tipo==="plt"?"#2B3A28":rotCor(r.it.cor,r.it.tipo==="tar"?"butter":"sage").ac):"transparent"),border:r.t==="gap"?"1.5px solid rgba(var(--rot-rgb),.3)":"none"}}/>
               <div style={{flex:1,borderLeft:"2px "+(r.t==="gap"?"dashed rgba(var(--rot-rgb),.22)":"solid rgba(var(--rot-rgb),.18)"),marginTop:3}}/>
             </div>;
             if(r.t==="agora")return (
@@ -8660,12 +8680,12 @@ function RotinaApp({userId,isMobile,onMenu,onTrocar}){
               </div>);}
             const it=r.it, dur=r.b-r.a, alt=Math.min(170,Math.max(64,dur));
             const agoraDentro=ehHoje&&it.ini<=nowMin&&nowMin<it.fim; const passado=ehHoje&&it.fim<=nowMin;
-            const cor=it.tipo==="plt"?{bg:T.ink,fg:T.sheet}:(it.tipo==="tar"?{bg:"rgba(var(--rot-rgb),.06)",fg:T.ink}:{bg:"transparent",fg:T.ink});
+            const pc=it.tipo==="plt"?{bg:"#D8E1D4",ac:"#2B3A28"}:rotCor(it.cor,it.tipo==="tar"?"butter":"sage"); const cor={bg:pc.bg,fg:T.ink};
             return (
               <div key={it.k} style={{display:"flex",gap:10,marginBottom:6}}>
                 <div style={{width:50,textAlign:"right",flexShrink:0}}><div style={{...lab,color:T.ink,fontWeight:700}}>{rotHora(it.ini)}</div><div style={{...lab,fontSize:9,marginTop:2}}>{rotHora(it.fim)}</div></div>
                 {colRail}
-                <div style={{flex:1,minHeight:alt,background:cor.bg,color:cor.fg,border:it.tipo==="hab"?"1px solid rgba(var(--rot-rgb),.14)":"none",borderRadius:14,padding:"12px 14px",opacity:it.feito&&it.tipo!=="plt"?.55:(passado&&!it.feito&&it.tipo==="plt"?.7:1),boxShadow:agoraDentro?"0 0 0 2px #C4622D":"none",position:"relative"}}>
+                <div style={{flex:1,minHeight:alt,background:cor.bg,color:cor.fg,border:"none",borderRadius:18,padding:"13px 15px",opacity:it.feito&&it.tipo!=="plt"?.55:(passado&&!it.feito&&it.tipo==="plt"?.7:1),boxShadow:agoraDentro?"0 0 0 1.5px rgba(196,98,45,.5), 0 6px 18px rgba(196,98,45,.12)":"none",position:"relative"}}>
                   <div style={{display:"flex",gap:10,alignItems:"flex-start"}}>
                     {it.tipo!=="plt"&&<button role="checkbox" aria-checked={!!it.feito} aria-label={"Concluir "+it.nome} onClick={()=>alternarItem(it)} style={{width:30,height:30,margin:"-5px -6px -5px -6px",background:"none",border:"none",padding:0,cursor:"pointer",flexShrink:0,display:"inline-flex",alignItems:"center",justifyContent:"center"}}><span style={{width:18,height:18,borderRadius:"50%",border:"1.5px solid "+(it.feito?T.ink:"rgba(var(--rot-rgb),.35)"),background:it.feito?T.ink:"transparent",color:T.sheet,display:"inline-flex",alignItems:"center",justifyContent:"center",fontSize:10,fontWeight:700,lineHeight:1}}>{it.feito?"✓":""}</span></button>}
                     {edTk&&edTk.id===it.id&&it.tipo==="tar"?<div style={{flex:1,minWidth:0}}>{edForm()}</div>:<div style={{flex:1,minWidth:0}}>
@@ -8702,6 +8722,8 @@ function RotinaApp({userId,isMobile,onMenu,onTrocar}){
             <div style={{flex:"1 1 130px"}}><div style={lab}>Dura (min)</div><input type="number" inputMode="numeric" min="5" step="5" style={{...inp,marginTop:6}} value={tk.dur} onChange={e=>setTk({...tk,dur:e.target.value})}/></div>
           </div>
           <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:10}}>{ROT_DURS.map(m=><button key={m} style={pill(+tk.dur===m)} onClick={()=>setTk({...tk,dur:m})}>{rotDur(m)}</button>)}</div>
+          <div style={{...lab,marginTop:14,marginBottom:8}}>Cor</div>
+          <RotSwatches val={tk.cor} def="butter" onPick={c=>setTk({...tk,cor:c})}/>
           <div style={{display:"flex",alignItems:"center",gap:10,marginTop:14}}><button aria-pressed={tk.rep} style={pill(tk.rep)} onClick={()=>setTk({...tk,rep:!tk.rep})}>Repetir toda semana</button></div>
           {tk.rep&&<div style={{display:"flex",gap:6,marginTop:10}}>{ROT_DIAS.map((l,i)=>{const on=tk.dias.includes(i);return <button key={i} aria-pressed={on} aria-label={ROT_DNOME[i]} style={{width:38,height:38,borderRadius:"50%",border:"1px solid "+T.ink,background:on?T.ink:"transparent",color:on?T.sheet:T.ink,fontSize:13,fontWeight:700,cursor:"pointer",fontFamily:"'DM Sans',sans-serif"}} onClick={()=>setTk({...tk,dias:on?tk.dias.filter(x=>x!==i):[...tk.dias,i].sort()})}>{l}</button>;})}</div>}
           <div style={{marginTop:16}}><button style={{...btnP,opacity:tk.nome.trim()&&rotMin(tk.ini)!==null?1:.4}} disabled={!tk.nome.trim()||rotMin(tk.ini)===null} onClick={salvarTarefa}>Adicionar à linha do tempo</button></div>
