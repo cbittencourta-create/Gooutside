@@ -103,6 +103,7 @@ function useLS(key, init, userId) {
     catch { return init; } 
   });
 
+  const [pronto, setPronto] = useState(!userId);
   // Load from Supabase on mount
   useEffect(() => {
     if (!userId) return;
@@ -111,6 +112,7 @@ function useLS(key, init, userId) {
         sv(remote);
         try { localStorage.setItem(storageKey, JSON.stringify(remote)); } catch {}
       }
+      setPronto(true);
     });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -122,7 +124,7 @@ function useLS(key, init, userId) {
     if (userId) supaSet(key, newVal, userId);
   }
 
-  return [v, setV];
+  return [v, setV, pronto];
 }
 // ── Paleta glass olive/burgundy ───────────────────────────────────────────────
 const C = {
@@ -10667,7 +10669,7 @@ function AppMain({user, onLogout}) {
   const [orcamento, setOrcamento] = useLS("v4_orc",    {}, userId);
   const [movs,      setMovs]      = useLS("v4_movs",   [], userId);
   const [empresas,  setEmpresas]  = useLS("v4_emp",    [], userId);
-  const [plantoes,  setPlantoes]  = useLS("v4_plt",    [], userId);
+  const [plantoes,  setPlantoes, plantoesPronto]  = useLS("v4_plt",    [], userId);
   const [invests,   setInvests]   = useLS("v4_inv",    [], userId);
   const [objetivos, setObjetivos] = useLS("v4_obj",    [], userId);
   const [dividas,   setDividas]   = useLS("v4_div",    [], userId);
@@ -10702,15 +10704,20 @@ function AppMain({user, onLogout}) {
     // sem horário definido: só considera que passou quando o dia inteiro já virou
     return p.data < today();
   };
+  // só pergunta depois que os plantões da nuvem chegaram (antes, a lista local velha fazia perguntar de novo)
+  const respondidosLocal=()=>{try{return JSON.parse(localStorage.getItem(userId+"_v5_plt_conf")||"[]");}catch{return [];}};
   useEffect(()=>{
-    const pendentes = plantoes.filter(p=>p.data && jaAconteceu(p) && p.confirmado===undefined);
+    if(!plantoesPronto)return;
+    const jaResp=respondidosLocal();
+    const pendentes = plantoes.filter(p=>p.data && jaAconteceu(p) && p.confirmado===undefined && !jaResp.includes(p.id));
     if(pendentes.length>0){
       setFilaConfirmacaoPlt(pendentes.map(p=>p.id));
       setConfirmandoPlt({plantaoId:pendentes[0].id, mostrarCobertura:false});
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[]);
+  },[plantoesPronto]);
   const confirmarPlantaoRealizado=(id,fez,coberturaPor)=>{
+    try{localStorage.setItem(userId+"_v5_plt_conf",JSON.stringify([...new Set([...respondidosLocal(),id])]));}catch{ /* sem acesso */ }
     setPlantoes(plantoes.map(p=>{
       if(p.id!==id)return p;
       if(fez) return {...p, confirmado:true};
