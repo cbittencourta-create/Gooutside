@@ -11823,45 +11823,6 @@ function AppMain({user, onLogout}) {
               </div>
             )}
 
-            {!dashEditMode&&(()=>{
-              let cfgE={},matsE=[];
-              try{cfgE=JSON.parse(localStorage.getItem(userId+"_v5_est_cfg")||"{}")||{};matsE=JSON.parse(localStorage.getItem(userId+"_v5_est_mat")||"[]")||[];}catch{}
-              const hj=today();
-              const dE=cfgE.prova?Math.ceil((new Date(cfgE.prova+"T12:00:00")-new Date(hj+"T12:00:00"))/86400000):null;
-              const revE=matsE.flatMap(m=>(m.topicos||[]).flatMap(t=>t.revs||[])).filter(r=>!r.feita&&r.d<=hj).length;
-              return (
-                <button onClick={()=>trocarApp("est")} style={{position:"relative",overflow:"hidden",display:"flex",alignItems:"center",justifyContent:"space-between",gap:14,width:"100%",textAlign:"left",border:"none",cursor:"pointer",borderRadius:28,padding:isMobile?"20px 20px":"24px 30px",marginBottom:14,background:"#15251E",color:"#F4EBD9",fontFamily:"inherit"}}>
-                  <Motif s="noite" z={1.1} x={60} y={20} style={{position:"absolute",inset:0,opacity:.95}}/>
-                  <div style={{position:"absolute",inset:0,background:"linear-gradient(95deg,rgba(15,24,18,.96) 0%,rgba(15,24,18,.75) 50%,rgba(15,24,18,.2) 100%)"}}/>
-                  <div style={{position:"relative",minWidth:0}}>
-                    <div className="mono" style={{fontSize:10,letterSpacing:".22em",textTransform:"uppercase",opacity:.7,marginBottom:8}}>Plataforma · Estudos</div>
-                    <div style={{fontFamily:"'Fraunces',Georgia,serif",fontWeight:300,fontSize:isMobile?26:32,letterSpacing:"-.03em",lineHeight:1.05}}>{cfgE.nome||"Residência médica"}</div>
-                    <div style={{fontSize:12.5,opacity:.8,marginTop:8}}>{revE>0?`${revE} ${revE===1?"revisão":"revisões"} para hoje`:dE===null?"Defina a data da prova e comece":"Sem revisões pendentes hoje"}</div>
-                  </div>
-                  <div style={{position:"relative",display:"flex",alignItems:"center",gap:14,flexShrink:0}}>
-                    {dE!==null&&dE>=0&&<div style={{textAlign:"right",lineHeight:1}}><div style={{fontFamily:"'Fraunces',Georgia,serif",fontWeight:300,fontSize:isMobile?44:60,letterSpacing:"-.04em"}}>{dE}</div><div className="mono" style={{fontSize:9.5,letterSpacing:".14em",textTransform:"uppercase",opacity:.7,marginTop:4}}>dias</div></div>}
-                    <span style={{width:40,height:40,borderRadius:"50%",background:"#F4EBD9",color:"#15251E",display:"inline-flex",alignItems:"center",justifyContent:"center",fontSize:17,flexShrink:0}}>↗</span>
-                  </div>
-                </button>);
-            })()}
-            {!dashEditMode&&(()=>{
-              let lg=[],vc=[],lo=[],cr=null;
-              try{lg=JSON.parse(localStorage.getItem(userId+"_v5_idi_cfg")||"null")||IDI_LANGS;vc=JSON.parse(localStorage.getItem(userId+"_v5_idi_voc")||"[]")||[];lo=JSON.parse(localStorage.getItem(userId+"_v5_idi_log")||"[]")||[];cr=JSON.parse(localStorage.getItem(userId+"_v5_idi_cron")||"null");}catch{lg=IDI_LANGS;}
-              const hj=today();
-              const dueI=vc.filter(v=>(v.vista||(v.ok||0)+(v.er||0))&&v.prox<=hj).length;
-              return (
-                <button onClick={()=>trocarApp("idi")} style={{position:"relative",overflow:"hidden",display:"flex",alignItems:"center",justifyContent:"space-between",gap:14,width:"100%",textAlign:"left",border:"none",cursor:"pointer",borderRadius:28,padding:isMobile?"20px 20px":"24px 30px",marginBottom:14,background:"#2A1E14",color:"#F6EBD3",fontFamily:"inherit"}}>
-                  <Motif s="manteiga" z={1.2} x={60} y={20} style={{position:"absolute",inset:0,opacity:.95}}/>
-                  <div style={{position:"absolute",inset:0,background:"linear-gradient(95deg,rgba(32,21,12,.96) 0%,rgba(32,21,12,.78) 50%,rgba(32,21,12,.25) 100%)"}}/>
-                  <div style={{position:"relative",minWidth:0}}>
-                    <div className="mono" style={{fontSize:10,letterSpacing:".22em",textTransform:"uppercase",opacity:.7,marginBottom:8}}>Plataforma · Idiomas</div>
-                    <div style={{fontFamily:"'Fraunces',Georgia,serif",fontWeight:300,fontSize:isMobile?26:32,letterSpacing:"-.03em",lineHeight:1.05}}>{lg.map(l=>l.nome).join(" & ")}</div>
-                    <div style={{fontSize:12.5,opacity:.8,marginTop:8}}>{cr?"● cronômetro em andamento":dueI>0?`${dueI} ${dueI===1?"palavra":"palavras"} para revisar hoje`:vc.length===0&&lo.length===0?"Registre estudos e palavras":"Sem revisões pendentes hoje"}</div>
-                  </div>
-                  <span style={{position:"relative",width:40,height:40,borderRadius:"50%",background:"#F6EBD3",color:"#2A1E14",display:"inline-flex",alignItems:"center",justifyContent:"center",fontSize:17,flexShrink:0}}>↗</span>
-                </button>);
-            })()}
-
             {(()=>{
               const dc={};
 
