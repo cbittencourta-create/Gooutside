@@ -10562,6 +10562,65 @@ function FluxoSankey({entradas,despesas,investido,cats,rotulo,objetivos}){
   </div>;
 }
 
+// ── Patrimônio: tudo somado, em um só lugar (hub com cada lugar onde o dinheiro está) ──
+function PatrimonioHub({userId,invests,saldoCaixa,objLivres,fundoDivida,dividasTotal}){
+  const [bens,setBens]=useLS("v5_fin_bens",[],userId);
+  const [form,setForm]=useState(null);
+  const fmtC=v=>Math.abs(v)>=1e6?"R$ "+(v/1e6).toFixed(2).replace(".",",")+" mi":"R$ "+Math.round(v).toLocaleString("pt-BR");
+  const grupos={}; (invests||[]).forEach(i=>{const n=(i.banco||"").trim()||"Investimentos"; grupos[n]=(grupos[n]||0)+(+i.aporte||0);});
+  let fontes=Object.entries(grupos).map(([n,v])=>({n,v}));
+  if(saldoCaixa>0.5)fontes.push({n:"Saldo em conta",v:saldoCaixa});
+  if(objLivres>0.5)fontes.push({n:"Objetivos",v:objLivres});
+  if(fundoDivida>0.5)fontes.push({n:"Fundo de dívida",v:fundoDivida});
+  (bens||[]).forEach(b=>fontes.push({n:b.nome||"Bem",v:+b.valor||0}));
+  fontes=fontes.filter(f=>f.v>0).sort((a,b)=>b.v-a.v);
+  const total=fontes.reduce((q,f)=>q+f.v,0);
+  if(fontes.length>7){const resto=fontes.slice(6).reduce((q,f)=>q+f.v,0); fontes=[...fontes.slice(0,6),{n:"Outros",v:resto}];}
+  const W=340,H=292,cx=170,cy=146,rx=112,ry=100,N=fontes.length;
+  const pos=fontes.map((f,i)=>{const a=(-90+i*360/N)*Math.PI/180; const nome=f.n.length>14?f.n.slice(0,13)+"…":f.n; const val=fmtC(f.v); const w=Math.min(108,Math.max(62,Math.max(nome.length*6.1,val.length*5.6)+20)); return {...f,nome,val,w,x:cx+rx*Math.cos(a),y:cy+ry*Math.sin(a)};});
+  const inp={background:"#F5F0E8",border:"1.5px solid #DDD5C8",borderRadius:10,padding:"9px 11px",color:"#1A1209",fontSize:13.5,outline:"none",fontFamily:"inherit",minWidth:0,width:"100%"};
+  const pill=a=>({background:a?C.magentaDark:"rgba(0,0,0,0.06)",color:a?"#fff":"#1A1209",border:"none",borderRadius:9,padding:"7px 11px",fontSize:11.5,fontWeight:700,cursor:"pointer",fontFamily:"'DM Sans',sans-serif"});
+  const TIPOS=["Imóvel","Carro","Previdência","Exterior","Outro"];
+  const salvar=()=>{const v=numBR(form.valor); if(!form.nome.trim()||!(v>0))return; const b={id:form.id,nome:form.nome.trim(),valor:v}; setBens(bens.some(x=>x.id===b.id)?bens.map(x=>x.id===b.id?b:x):[...bens,b]); setForm(null);};
+  const liquido=total-dividasTotal;
+  return <div className="card" style={{padding:"16px 14px",marginBottom:10}}>
+    <div style={{fontSize:12,fontWeight:500,color:"#1A1209",letterSpacing:".04em",textTransform:"uppercase",fontFamily:"'DM Mono',ui-monospace,monospace",marginBottom:4,padding:"0 4px"}}>Quanto você tem, somando tudo?</div>
+    {total<=0?<div style={{textAlign:"center",padding:"18px 8px",fontSize:13,color:"rgba(26,18,9,.6)",lineHeight:1.5}}>Ainda não há nada somado. Cadastre investimentos (com o banco) ou adicione imóvel, carro, previdência e exterior abaixo.</div>:<>
+    <svg viewBox={`0 0 ${W} ${H}`} style={{width:"100%",maxWidth:460,height:"auto",display:"block",margin:"0 auto"}} role="img" aria-label={"Patrimônio total "+R(total)}>
+      {pos.map((p,i)=><line key={"l"+i} x1={cx} y1={cy} x2={p.x} y2={p.y} stroke="rgba(26,18,9,.22)" strokeWidth="1"/>)}
+      <circle cx={cx} cy={cy} r="38" fill="#E6D9B8" stroke="rgba(26,18,9,.25)"/>
+      <text x={cx} y={cy-2} textAnchor="middle" style={{fontSize:10,fontWeight:600,fontFamily:"'DM Mono',ui-monospace,monospace",letterSpacing:".08em"}}>PATRI-</text>
+      <text x={cx} y={cy+11} textAnchor="middle" style={{fontSize:10,fontWeight:600,fontFamily:"'DM Mono',ui-monospace,monospace",letterSpacing:".08em"}}>MÔNIO</text>
+      {pos.map((p,i)=><g key={"p"+i}><rect x={p.x-p.w/2} y={p.y-17} width={p.w} height="34" rx="12" fill="#FBF6EA" stroke="rgba(26,18,9,.16)"/><text x={p.x} y={p.y-2} textAnchor="middle" style={{fontSize:10.5,fontWeight:600,fill:"#1A1209",fontFamily:"'DM Sans',sans-serif"}}>{p.nome}</text><text x={p.x} y={p.y+11} textAnchor="middle" style={{fontSize:9.5,fill:"rgba(26,18,9,.62)",fontFamily:"'DM Sans',sans-serif"}}>{p.val}</text></g>)}
+    </svg>
+    <div style={{textAlign:"center",marginTop:6}}>
+      <div style={{fontFamily:"'Fraunces',Georgia,serif",fontWeight:300,fontSize:32,letterSpacing:"-.03em",lineHeight:1.1}}>{R(total)}</div>
+      <div style={{fontSize:12,color:"rgba(26,18,9,.6)",marginTop:2}}>tudo somado, em um só lugar</div>
+      {dividasTotal>0&&<div style={{fontSize:12,color:"rgba(26,18,9,.7)",marginTop:6}}>Dívidas −{R(dividasTotal)} · patrimônio líquido <b style={{fontWeight:700,color:liquido>=0?"#2D5A10":"#8B1A1A"}}>{R(liquido)}</b></div>}
+    </div></>}
+    <div style={{marginTop:12,paddingTop:10,borderTop:"1px solid rgba(0,0,0,.08)"}}>
+      <div style={{fontSize:11,fontWeight:500,letterSpacing:".05em",textTransform:"uppercase",fontFamily:"'DM Mono',ui-monospace,monospace",color:"#1A1209",marginBottom:4}}>Fora do app</div>
+      <div style={{fontSize:11.5,color:"rgba(26,18,9,.55)",marginBottom:6}}>Bancos e corretoras vêm dos seus investimentos. Aqui entram imóvel, carro, previdência, exterior…</div>
+      {bens.map(b=><div key={b.id} style={{display:"flex",alignItems:"center",gap:8,padding:"6px 0",borderTop:"1px solid rgba(0,0,0,.06)",fontSize:13,fontFamily:"'DM Sans',sans-serif"}}>
+        <span style={{flex:1,minWidth:0,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",fontWeight:600}}>{b.nome}</span>
+        <span className="num" style={{fontWeight:700}}>{R(b.valor)}</span>
+        <button onClick={()=>setForm({id:b.id,nome:b.nome,valor:String(b.valor).replace(".",",")})} aria-label={"Editar "+b.nome} style={{background:"none",border:"none",cursor:"pointer",color:"rgba(26,18,9,.45)",fontSize:13,padding:4}}>✎</button>
+      </div>)}
+      {!form&&<button onClick={()=>setForm({id:uid(),nome:"",valor:""})} style={{...pill(false),marginTop:8,width:"100%",padding:"10px"}}>+ Adicionar bem</button>}
+      {form&&<div style={{marginTop:8,display:"grid",gap:8,background:"rgba(0,0,0,.03)",borderRadius:12,padding:10}}>
+        <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>{TIPOS.map(t=><button key={t} onClick={()=>setForm({...form,nome:t==="Outro"?"":t})} style={pill(form.nome===t)}>{t}</button>)}</div>
+        <input style={inp} placeholder="Nome (ex.: Apartamento)" value={form.nome} onChange={e=>setForm({...form,nome:e.target.value})}/>
+        <input style={inp} inputMode="decimal" placeholder="Valor hoje (R$)" value={form.valor} onChange={e=>setForm({...form,valor:e.target.value})}/>
+        <div style={{display:"flex",gap:8}}>
+          <button onClick={salvar} style={{flex:2,background:C.green,border:"none",borderRadius:10,padding:"10px",fontSize:13,fontWeight:700,color:"#fff",cursor:"pointer",fontFamily:"inherit"}}>Salvar</button>
+          {bens.some(x=>x.id===form.id)&&<button onClick={()=>{setBens(bens.filter(x=>x.id!==form.id));setForm(null);}} style={{...pill(false),color:"#8B1A1A"}}>Excluir</button>}
+          <button onClick={()=>setForm(null)} style={pill(false)}>Cancelar</button>
+        </div>
+      </div>}
+    </div>
+  </div>;
+}
+
 // ── Fixos do mês: aluguel, assinaturas, salário… lançados com 1 toque ──────
 function FixosMes({userId,mes,movs,setMovs,cartoes,cats}){
   const [fixos,setFixos]=useLS("v5_fin_fixos",[],userId);
@@ -13654,6 +13713,7 @@ function AppMain({user, onLogout}) {
         {/* ══ BALANÇO ══ */}
         {tab==="balanco"&&(
           <div className="fade">
+            <PatrimonioHub userId={userId} invests={invests} saldoCaixa={Math.max(0,saldoFinal)} objLivres={totalObjetivos} fundoDivida={totalFundoDivida} dividasTotal={totalDividas}/>
             <BalancoTab movs={movs} plantoes={plantoes} cartoes={cartoes} selMes={selMes}/>
           </div>
         )}
