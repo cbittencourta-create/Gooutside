@@ -152,7 +152,6 @@ const DEST_COLORS = {
 const DASH_CARDS = [
   {id:"resumo",        label:"Resumo (A Receber / Patrimônio / Dívidas)"},
   {id:"semanasLivres", label:"Semanas com espaço livre"},
-  {id:"desafioPato",   label:"Desafio do Pato 100%"},
   {id:"cartoes",       label:"Resumo de cartões"},
   {id:"graficoGastos", label:"Gráfico de gastos"},
   {id:"graficoEmpresas", label:"Gráfico por empresa"},
@@ -165,12 +164,12 @@ const DASH_CARDS = [
 
 // Altura padrão (em unidades de linha do grid) de cada card do Início
 const DASH_H = {
-  resumo:9, semanasLivres:13, desafioPato:9, cartoes:4, graficoGastos:8,
+  resumo:9, semanasLivres:13, cartoes:4, graficoGastos:8,
   graficoEmpresas:7, calendario:9, recebimentos:9, ranking:5, alocacao:4, objetivos:6,
 };
 // alturas antigas: servem só pra reconhecer um layout salvo que nunca foi personalizado
 const DASH_H_OLD = {
-  resumo:3, semanasLivres:8, desafioPato:9, cartoes:8, graficoGastos:9,
+  resumo:3, semanasLivres:8, cartoes:8, graficoGastos:9,
   graficoEmpresas:9, calendario:9, recebimentos:9, ranking:10, alocacao:12, objetivos:8,
 };
 const DASH_BREAKPOINTS = {lg:996, md:768, sm:480};
@@ -9728,247 +9727,6 @@ function NotepadWidget({value, onChange}) {
 }
 
 
-// ── Mascote Sol de Ouro ────────────────────────────────────────────────────
-function PatoMascote({progresso, alerta, relaxado, morto, correndo, onClickMorto, feedTrigger, totalAlimentado}) {
-  const [piscando, setPiscando] = useState(false);
-  const [falando, setFalando] = useState(false);
-  const [bounce, setBounce] = useState(false);
-  const [alimentando, setAlimentando] = useState(null); // {valor} enquanto mostra a animação
-  const prevProgresso = useRef(progresso);
-  const prevFeedId = useRef(null);
-
-  useEffect(()=>{
-    const blink = ()=>{ setPiscando(true); setTimeout(()=>setPiscando(false), 160); };
-    const interval = setInterval(blink, 3400 + Math.random()*2000);
-    return ()=>clearInterval(interval);
-  },[]);
-
-  useEffect(()=>{
-    if(progresso>prevProgresso.current+0.5){
-      setBounce(true);
-      const t=setTimeout(()=>setBounce(false), 900);
-      return ()=>clearTimeout(t);
-    }
-    prevProgresso.current=progresso;
-  },[progresso]);
-
-  useEffect(()=>{
-    if(feedTrigger&&feedTrigger.id!==prevFeedId.current){
-      prevFeedId.current=feedTrigger.id;
-      setAlimentando({valor:feedTrigger.valor});
-      setBounce(true);
-      const t1=setTimeout(()=>setBounce(false), 900);
-      const t2=setTimeout(()=>setAlimentando(null), 1800);
-      return ()=>{clearTimeout(t1);clearTimeout(t2);};
-    }
-  },[feedTrigger]);
-
-  const pct = Math.max(0, Math.min(100, progresso));
-  const stage = pct>=100?5 : pct>=75?4 : pct>=50?3 : pct>=25?2 : pct>=5?1 : 0;
-
-  // droop: 1 = pescoço bem caído (triste), 0 = pescoço ereto (feliz)
-  const droopBase = alerta ? 1 : [1, 0.78, 0.52, 0.28, 0.1, 0][stage];
-  const droop = morto ? 1 : relaxado&&!alerta ? 0.05 : droopBase;
-  const corCorpo   = morto ? "#DDDAD2" : alerta ? "#DCD4C0" : "#F8F2E4";
-  const corSombra  = morto ? "#C4C0B6" : alerta ? "#C0B698" : "#E8DCC0";
-  const corBico    = morto ? "#B8A888" : alerta ? "#C89058" : "#F0A050";
-  const corBicoEsc = morto ? "#988870" : alerta ? "#A87840" : "#D87830";
-  const temCoroa = stage===5 && !alerta && !morto;
-  const relaxAtivo = relaxado && !alerta && !morto && stage<5;
-  const correndoAtivo = correndo && !morto && !relaxAtivo;
-
-  const cx=100;
-  const bodyCy=158, bodyRx=46, bodyRy=40;
-  const neckBaseX=100, neckBaseY=122;
-  const headX = 100 + droop*38;
-  const headY = 76 + droop*46;
-  const headR = 27;
-  const ctrlX = (neckBaseX+headX)/2 + droop*26;
-  const ctrlY = (neckBaseY+headY)/2 - droop*6;
-  const neckPath = `M ${neckBaseX-15} ${neckBaseY} Q ${ctrlX-15} ${ctrlY} ${headX-headR*0.55} ${headY+headR*0.4}
-                     L ${headX+headR*0.55} ${headY+headR*0.4} Q ${ctrlX+15} ${ctrlY} ${neckBaseX+15} ${neckBaseY} Z`;
-
-  const bicoAngle = droop>0.4 ? 0.9 : 0.15;
-  const bicoLen = 24;
-  const bicoBaseX = headX + Math.cos(bicoAngle)*headR*0.85;
-  const bicoBaseY = headY + Math.sin(bicoAngle)*headR*0.85;
-  const bicoTipX = headX + Math.cos(bicoAngle)*(headR*0.85+bicoLen);
-  const bicoTipY = headY + Math.sin(bicoAngle)*(headR*0.85+bicoLen);
-
-  const olhoFechado = !morto && (droop>0.65 || piscando);
-  const olhoY = headY - 4;
-  const mostrarBochecha = !morto && droop<0.5;
-  const mostrarCilios = !morto && !olhoFechado && !relaxAtivo;
-
-  const mensagens = morto
-    ? ["Quá... eu não aguentei esse mês, vê o relatório"]
-    : alerta
-    ? ["Quá... gastos passaram do orçamento esse mês"]
-    : correndoAtivo
-    ? ["QUÁ QUÁ QUÁ! Muita saída esse mês, corre pra ver os gastos!"]
-    : relaxAtivo
-    ? ["Quá~ vida boa, pagando dívidas e tudo em dia"]
-    : [
-        "Quá? Vamos alimentar meus objetivos?",
-        "Ainda meio molinho, mas animado!",
-        "Já tô de pescoço mais durinho!",
-        "Olha meu pescoço reto! Continue assim!",
-        "Quase ganhando minha coroa de girassol!",
-        "Ganhei minha coroa! Quá quá!",
-      ];
-
-  const handleClick = () => {
-    if(morto && onClickMorto){ onClickMorto(); return; }
-    setFalando(f=>!f);
-  };
-
-  return (
-    <div style={{position:"fixed",top:150,left:24,zIndex:40,display:window.innerWidth>1300?"flex":"none",flexDirection:"column",alignItems:"center",gap:8}}>
-      <div onClick={handleClick}
-        style={{position:"relative",cursor:"pointer",transform:morto?"rotate(18deg)":bounce?"scale(1.15)":"scale(1)",transition:"transform .35s cubic-bezier(.34,1.56,.64,1)",animation:morto?"none":correndoAtivo?"patoPanico 0.5s ease-in-out infinite":"patoBreathe 3.4s ease-in-out infinite"}}>
-        <svg width="170" height="190" viewBox="0 0 220 220" style={{overflow:"visible"}}>
-          {/* boia rosa (só no estado relaxado) */}
-          {relaxAtivo&&(
-            <g>
-              <ellipse cx={cx+10} cy={bodyCy+bodyRy+2} rx={62} ry={30} fill="#F582AC"/>
-              <ellipse cx={cx+10} cy={bodyCy+bodyRy+2} rx={62} ry={30} fill="none" stroke="#E8548A" strokeWidth={3}/>
-              <ellipse cx={cx+10} cy={bodyCy+bodyRy+2} rx={38} ry={16} fill="#5B7C94" opacity={0.55}/>
-            </g>
-          )}
-          {/* asa (normal ou espalhada quando correndo/alarmado) */}
-          {correndoAtivo ? (
-            <g className="patoAsaFlap">
-              <path d={`M ${cx-bodyRx+4} ${bodyCy-10} Q ${cx-bodyRx-46} ${bodyCy-30} ${cx-bodyRx-38} ${bodyCy+2} Q ${cx-bodyRx-10} ${bodyCy+6} ${cx-bodyRx+6} ${bodyCy-4} Z`} fill={corSombra}/>
-              <path d={`M ${cx+bodyRx-4} ${bodyCy-10} Q ${cx+bodyRx+46} ${bodyCy-30} ${cx+bodyRx+38} ${bodyCy+2} Q ${cx+bodyRx+10} ${bodyCy+6} ${cx+bodyRx-6} ${bodyCy-4} Z`} fill={corSombra}/>
-            </g>
-          ) : (
-            <path d={`M ${cx-bodyRx+8} ${bodyCy-6} Q ${cx-bodyRx-14} ${bodyCy+14} ${cx-bodyRx+4} ${bodyCy+30} Q ${cx-bodyRx+18} ${bodyCy+18} ${cx-bodyRx+8} ${bodyCy-6} Z`} fill={corSombra} opacity={0.9}/>
-          )}
-          {/* corpo */}
-          <ellipse cx={cx} cy={bodyCy} rx={bodyRx} ry={bodyRy} fill={corCorpo}/>
-          <ellipse cx={cx} cy={bodyCy+bodyRy*0.35} rx={bodyRx*0.75} ry={bodyRy*0.55} fill={corSombra} opacity={0.45}/>
-          {/* pés (escondidos na boia se relaxado) */}
-          {!relaxAtivo&&(
-            <>
-              <path d={`M ${cx-14} ${bodyCy+bodyRy-2} L ${cx-20} ${bodyCy+bodyRy+12} L ${cx-8} ${bodyCy+bodyRy+10} Z`} fill={corBico}/>
-              <path d={`M ${cx+14} ${bodyCy+bodyRy-2} L ${cx+20} ${bodyCy+bodyRy+12} L ${cx+8} ${bodyCy+bodyRy+10} Z`} fill={corBico}/>
-            </>
-          )}
-          {/* copo de drinque (só relaxado) */}
-          {relaxAtivo&&(
-            <g transform={`translate(${cx+52},${bodyCy-18})`}>
-              <line x1="0" y1="-2" x2="0" y2="18" stroke="#C9C9D8" strokeWidth={2}/>
-              <ellipse cx="0" cy="20" rx="10" ry="3" fill="#C9C9D8" opacity={0.7}/>
-              <path d="M -12 -30 L 12 -30 L 4 -2 L -4 -2 Z" fill="#FFA940" opacity={0.9}/>
-              <path d="M -12 -30 L 12 -30 L 10 -22 L -10 -22 Z" fill="#FFC470"/>
-              <line x1="-3" y1="-38" x2="3" y2="-20" stroke="#E8548A" strokeWidth={2.4} strokeLinecap="round"/>
-              <line x1="3" y1="-38" x2="-3" y2="-20" stroke="#fff" strokeWidth={2.4} strokeLinecap="round"/>
-              <path d="M 8 -32 Q 18 -32 16 -22 Q 10 -24 8 -32 Z" fill="#FFB020"/>
-            </g>
-          )}
-          {/* pescoço */}
-          <path d={neckPath} fill={corCorpo}/>
-          {/* cabeça */}
-          <circle cx={headX} cy={headY} r={headR} fill={corCorpo}/>
-          {/* coroa de girassol (só no 100%) */}
-          {temCoroa&&(
-            <g transform={`translate(${headX},${headY-headR+4})`}>
-              {Array.from({length:10},(_,i)=>{
-                const a=(i/10)*360;
-                const rad=a*Math.PI/180;
-                const px=Math.cos(rad)*15, py=Math.sin(rad)*7-2;
-                return <ellipse key={i} cx={px} cy={py} rx={7} ry={4.2} fill="#FFC420" stroke="#E8A800" strokeWidth={0.6} transform={`rotate(${a} ${px} ${py})`}/>;
-              })}
-              <circle cx="0" cy="-2" r="8" fill="#8B5A2B"/>
-              <circle cx="0" cy="-2" r="8" fill="#5A3A1A" opacity={0.3}/>
-            </g>
-          )}
-          {/* bico */}
-          <path d={`M ${bicoBaseX-7} ${bicoBaseY-6} Q ${bicoTipX} ${bicoTipY-3} ${bicoTipX+2} ${bicoTipY+3} Q ${bicoTipX-4} ${bicoTipY+7} ${bicoBaseX-8} ${bicoBaseY+7} Z`} fill={corBico}/>
-          <ellipse cx={(bicoBaseX+bicoTipX)/2} cy={(bicoBaseY+bicoTipY)/2+3} rx={3} ry={1.4} fill={corBicoEsc} opacity={0.6}/>
-          {/* boca escancarada (correndo/alarmado) */}
-          {correndoAtivo&&(
-            <ellipse cx={(bicoBaseX+bicoTipX)/2-2} cy={(bicoBaseY+bicoTipY)/2+2} rx={6} ry={5} fill="#C24A5A"/>
-          )}
-          {/* língua pra fora (só morto) */}
-          {morto&&(
-            <ellipse cx={bicoTipX+2} cy={bicoTipY+9} rx={4} ry={3} fill="#E86C8A"/>
-          )}
-          {/* sementinha "comida" no bico (alimentando) */}
-          {alimentando&&(
-            <circle className="patoSemente" cx={bicoTipX} cy={bicoTipY} r={5} fill="#6F9560" stroke="#5A8A1A" strokeWidth={1}/>
-          )}
-          {/* bochecha rosada */}
-          {mostrarBochecha&&<ellipse cx={headX-17} cy={headY+8} rx={6.5} ry={4.2} fill="#F5A0B0" opacity={0.6}/>}
-          {mostrarBochecha&&<ellipse cx={headX+17} cy={headY+8} rx={5} ry={3.2} fill="#F5A0B0" opacity={0.4}/>}
-          {/* óculos de coração (só relaxado) OU olhos normais OU X (morto) */}
-          {morto ? (
-            <>
-              <path d={`M ${headX-10} ${olhoY-4} L ${headX-2} ${olhoY+4} M ${headX-2} ${olhoY-4} L ${headX-10} ${olhoY+4}`} stroke="#3D3226" strokeWidth={2.2} strokeLinecap="round"/>
-              <path d={`M ${headX+2} ${olhoY-4} L ${headX+10} ${olhoY+4} M ${headX+10} ${olhoY-4} L ${headX+2} ${olhoY+4}`} stroke="#3D3226" strokeWidth={2.2} strokeLinecap="round"/>
-            </>
-          ) : correndoAtivo ? (
-            <>
-              <circle cx={headX-4} cy={olhoY} r={4.6} fill="#fff" stroke="#3D3226" strokeWidth={1}/>
-              <circle cx={headX+7} cy={olhoY-1} r={4.6} fill="#fff" stroke="#3D3226" strokeWidth={1}/>
-              <circle cx={headX-4} cy={olhoY} r={2.4} fill="#3D3226"/>
-              <circle cx={headX+7} cy={olhoY-1} r={2.4} fill="#3D3226"/>
-            </>
-          ) : relaxAtivo ? (
-            <g transform={`translate(${headX},${olhoY-2})`}>
-              {[-11,11].map((dx,i)=>(
-                <path key={i} transform={`translate(${dx},0) scale(0.85)`}
-                  d="M 0 -6 C -3 -10 -9 -9 -9 -4 C -9 0 -4 4 0 7 C 4 4 9 0 9 -4 C 9 -9 3 -10 0 -6 Z"
-                  fill="#F582AC" stroke="#E8548A" strokeWidth={1} opacity={0.88}/>
-              ))}
-              <line x1={-4} y1={0} x2={4} y2={0} stroke="#C8447A" strokeWidth={1.4}/>
-            </g>
-          ) : olhoFechado ? (
-            <path d={`M ${headX-10} ${olhoY} Q ${headX-4} ${olhoY+3} ${headX+2} ${olhoY}`} stroke="#3D3226" strokeWidth={2.6} fill="none" strokeLinecap="round"/>
-          ) : (
-            <>
-              <circle cx={headX-4} cy={olhoY} r={3.6} fill="#3D3226"/>
-              <circle cx={headX-2.5} cy={olhoY-1.5} r={1.1} fill="#fff"/>
-              {mostrarCilios&&(
-                <>
-                  <path d={`M ${headX-8} ${olhoY-4} Q ${headX-11} ${olhoY-8} ${headX-13} ${olhoY-6}`} stroke="#2A2018" strokeWidth={1.3} fill="none" strokeLinecap="round"/>
-                  <path d={`M ${headX-6} ${olhoY-5.5} Q ${headX-8} ${olhoY-10} ${headX-9} ${olhoY-9}`} stroke="#2A2018" strokeWidth={1.2} fill="none" strokeLinecap="round"/>
-                  <path d={`M ${headX-3} ${olhoY-6} Q ${headX-4} ${olhoY-10} ${headX-5} ${olhoY-9.5}`} stroke="#2A2018" strokeWidth={1.1} fill="none" strokeLinecap="round"/>
-                </>
-              )}
-            </>
-          )}
-        </svg>
-        {alimentando&&(
-          <div style={{position:"absolute",top:20,left:"50%",transform:"translateX(-50%)",fontSize:14,fontWeight:700,color:"#2D9A1A",fontFamily:"'DM Sans',sans-serif",whiteSpace:"nowrap",animation:"patoFloatUp 1.8s ease-out forwards",textShadow:"0 1px 3px rgba(255,255,255,0.8)",display:"flex",alignItems:"center",gap:3}}>
-            +{R(alimentando.valor)} <Sprout size={13} strokeWidth={2.2}/>
-          </div>
-        )}
-      </div>
-      {falando&&(
-        <div style={{background:"rgba(255,255,255,0.96)",borderRadius:14,padding:"10px 14px",fontSize:12,color:"#3D3226",fontFamily:"'DM Sans',sans-serif",fontWeight:600,boxShadow:"0 4px 14px rgba(0,0,0,0.18)",maxWidth:190,textAlign:"center"}}>
-          {morto ? mensagens[0] : alerta ? mensagens[0] : correndoAtivo ? mensagens[0] : relaxAtivo ? mensagens[0] : mensagens[stage]}
-        </div>
-      )}
-      <div style={{background:"rgba(255,255,255,0.88)",borderRadius:99,padding:"5px 14px",fontSize:12,fontWeight:700,color:morto?"#8B1A1A":alerta?"#8B4A1A":"#3D3226",fontFamily:"'DM Sans',sans-serif",boxShadow:"0 2px 8px rgba(0,0,0,0.1)",display:"flex",alignItems:"center",gap:4}}>
-        {morto?<><Skull size={12} strokeWidth={2.2}/>desmaiou</>:alerta?<><Glyph e="⚠" size={12}/>{pct.toFixed(0)}% energia</>:correndoAtivo?<><AlertCircle size={12} strokeWidth={2.2}/>muita saída</>:relaxAtivo?<><CheckCircle2 size={12} strokeWidth={2.2}/>{pct.toFixed(0)}% tranquilo</>:pct.toFixed(0)+"% feliz"}
-      </div>
-      {totalAlimentado>0&&(
-        <div style={{fontSize:9.5,color:"rgba(61,50,38,0.6)",fontFamily:"'DM Sans',sans-serif",fontWeight:600,display:"flex",alignItems:"center",gap:3}}>
-          <Sprout size={11} strokeWidth={2.2}/>alimentado com {R(totalAlimentado)} no total
-        </div>
-      )}
-      <style>{`@keyframes patoBreathe{0%,100%{transform:scale(1)}50%{transform:scale(1.035)}}
-        @keyframes patoPanico{0%,100%{transform:translateX(0) rotate(0deg)}25%{transform:translateX(-3px) rotate(-2deg)}75%{transform:translateX(3px) rotate(2deg)}}
-        .patoAsaFlap{animation:asaFlap 0.4s ease-in-out infinite;transform-origin:100px 148px}
-        @keyframes asaFlap{0%,100%{transform:rotate(0deg)}50%{transform:rotate(-8deg)}}
-        .patoSemente{animation:patoComer 1s ease-out forwards}
-        @keyframes patoComer{0%{transform:scale(1.8);opacity:1}60%{transform:scale(1);opacity:1}100%{transform:scale(0.3);opacity:0}}
-        @keyframes patoFloatUp{0%{transform:translateY(0);opacity:0}15%{opacity:1}100%{transform:translateY(-38px);opacity:0}}`}</style>
-    </div>
-  );
-}
-
 // ── Login Screen ─────────────────────────────────────────────────────────────
 function LoginScreen({onLogin}) {
   const [mode, setMode]       = useState("login"); // login | signup
@@ -10857,7 +10615,6 @@ function AppMain({user, onLogout}) {
   const isMobile = modoTela==="celular" || (modoTela!=="pc" && larguraTela<=640);
   const [dashCards, setDashCards] = useLS("v4_dash_cards", {}, userId);
   const [dashLayouts, setDashLayouts] = useLS("v4_dash_layout", {}, userId);
-  const [patoMin, setPatoMin] = useLS("v5_fin_pato_min", false, userId);
   const [dashEditMode, setDashEditMode] = useState(false);
   const [cats,      setCats]      = useLS("v4_cats",   DEFAULT_CATS, userId);
   const [orcamento, setOrcamento] = useLS("v4_orc",    {}, userId);
@@ -10876,7 +10633,6 @@ function AppMain({user, onLogout}) {
   const [filaConfirmacaoPlt, setFilaConfirmacaoPlt] = useState([]); // ids de plantões aguardando confirmação
   const [confirmandoPlt, setConfirmandoPlt] = useState(null); // {plantaoId, mostrarCobertura} — o que está na tela agora
   const [editSaldoMes, setEditSaldoMes] = useState(null);
-  const [mortoReportOpen, setMortoReportOpen] = useState(false);
 
   const [tab,setTab]=useState("dashboard");
   const [modal,setModal]=useState(null);
@@ -10978,13 +10734,6 @@ function AppMain({user, onLogout}) {
   const [investExpandido,setInvestExpandido]=useState(null);
   const [investIdx,setInvestIdx]=useState(0);
   const [cartaoIdx,setCartaoIdx]=useState(0);
-  const [totalAlimentado,setTotalAlimentado]=useLS("v4_pato_alimentado",0,userId);
-  const [feedTrigger,setFeedTrigger]=useState(null); // {valor,id} dispara animação de alimentar
-  const alimentarPato=(valor)=>{
-    if(!valor||valor<=0)return;
-    setTotalAlimentado(+totalAlimentado+valor);
-    setFeedTrigger({valor,id:uid()});
-  };
   const [filtroMov,setFiltroMov]=useState({tipo:"todos",categoria:"todos",formaPagamento:"todos"});
   const [filtroPlt,setFiltroPlt]=useState({empresa:"todos",status:"todos",dataDe:"",dataAte:""});
   const [fJuros,setFJuros]=useState({mes:today().slice(0,7),taxa:""});
@@ -11107,7 +10856,6 @@ function AppMain({user, onLogout}) {
       setInvests(invests.map(i=>i.id===fMov.investId
         ? {...i,aporte:fMov.subtipo==="resgate"?Math.max(0,i.aporte-valorNum):i.aporte+valorNum}
         : i));
-      if(fMov.subtipo!=="resgate")alimentarPato(valorNum);
     }
     if(!edit&&fMov.tipo==="saida"&&fMov.formaPagamento==="cartao"){
       setTemDinheiroPergunta({descricao:fMov.descricao,valorTotal:valorNum});
@@ -11241,7 +10989,6 @@ function AppMain({user, onLogout}) {
       // só registra (dinheiro que já não estava no saldo): não mexe no saldo do mês
       setInvests(invests.map(i=>i.id===inv.id?{...i,aporte:i.aporte+v,aportesManuais:[{id:uid(),data,valor:v,origem:"registro",obs},...(i.aportesManuais||[])]}:i));
     }
-    alimentarPato(v);
     closeM();
   };
   const removeAporteManual=(investId,entryId)=>{
@@ -11256,7 +11003,6 @@ function AppMain({user, onLogout}) {
     const obj=objetivos.find(o=>o.id===extra);
     setObjetivos(objetivos.map(o=>o.id===extra?{...o,atual:+o.atual+v}:o));
     if(obj?.investId) setInvests(invests.map(i=>i.id===obj.investId?{...i,aporte:i.aporte+v,aportesManuais:[{id:uid(),data:fAporte.data||today(),valor:v,origem:"objetivo",obs:obj.nome},...(i.aportesManuais||[])]}:i));
-    alimentarPato(v);
     closeM();
   };
   const savePgto=()=>{
@@ -11266,7 +11012,6 @@ function AppMain({user, onLogout}) {
     setDividas(dividas.map(d=>d.id===extra?{...d,pago:Math.min(+d.pago+v,+d.total)}:d));
     // o pagamento sai do saldo do mês da data escolhida
     setMovs([{id:uid(),tipo:"saida",descricao:`Dívida - ${div?.credor||"pagamento"}`,valor:v,categoria:CATEGORIA_DIVIDA,data:fPgto.data||today(),formaPagamento:"pix",dividaId:extra},...movs]);
-    alimentarPato(v);
     closeM();
   };
 
@@ -11297,14 +11042,12 @@ function AppMain({user, onLogout}) {
       setMovs([{id:uid(),tipo:"entrada",descricao:`Plantão - ${p.empresa}`,valor:p.valorTotal,categoria:"🏥 Plantão",data:dataEsc},...movs]);
     }
     let nInv=[...invests],nObj=[...objetivos],nDiv=[...dividas];
-    let totalAlimentarAgora=0;
     const reg={id:uid(),plantaoId:p.id,data:dataEsc,empresa:p.empresa,totalRecebido:p.valorTotal,itens:[]};
     alocs.forEach(a=>{
       const val=parseFloat(a.valorEdit||0); if(val<=0)return;
       const inv=a.tipo==="investimento"?invests.find(x=>x.id===a.destinoId):null;
       const getNome=()=>{if(a.tipo==="investimento"){const i=invests.find(x=>x.id===a.destinoId);return i?`${i.nome}${i.banco?" · "+i.banco:""}`:a.destinoNome||"—";}if(a.tipo==="objetivo")return objetivos.find(x=>x.id===a.destinoId)?.nome||a.destinoNome||"—";if(a.tipo==="divida"||a.tipo==="fundo_divida")return dividas.find(x=>x.id===a.destinoId)?.credor||a.destinoNome||"—";return"Livre";};
       reg.itens.push({tipo:a.tipo,destinoId:a.destinoId,destinoNome:a.tipo==="livre"?"Livre":getNome(),banco:inv?.banco||"",valor:val});
-      if(a.tipo!=="livre")totalAlimentarAgora+=val;
       if(a.tipo==="investimento"&&a.destinoId)nInv=nInv.map(i=>i.id===a.destinoId?{...i,aporte:i.aporte+val}:i);
       if(a.tipo==="objetivo"&&a.destinoId){
         nObj=nObj.map(o=>o.id===a.destinoId?{...o,atual:+o.atual+val}:o);
@@ -11319,7 +11062,6 @@ function AppMain({user, onLogout}) {
     });
     setInvests(nInv);setObjetivos(nObj);setDividas(nDiv);
     setAlocacoes([reg,...alocacoes]);
-    if(totalAlimentarAgora>0)alimentarPato(totalAlimentarAgora);
     if(!isMov) setPltDist(null);
   };
 
@@ -11338,17 +11080,6 @@ function AppMain({user, onLogout}) {
     });
     return m;
   },[alocacoes]);
-  const categoriasEstouradas=useMemo(()=>{
-    const categoriasD=cats?.despesa||DEFAULT_CATS.despesa;
-    const gastosPorCat={};
-    movsDoMes.filter(m=>m.tipo==="saida").forEach(m=>{gastosPorCat[m.categoria]=(gastosPorCat[m.categoria]||0)+m.valor;});
-    return categoriasD.map(c=>{
-      const gasto=gastosPorCat[`${c.emoji} ${c.nome}`]||Object.entries(gastosPorCat).filter(([k])=>k.includes(c.nome)).reduce((s,[,v])=>s+v,0);
-      const plan=orcamento[selMes]?.[c.id]||0;
-      return {nome:`${c.emoji} ${c.nome}`, gasto, plan, excesso:gasto-plan};
-    }).filter(c=>c.plan>0&&c.excesso>0).sort((a,b)=>b.excesso-a.excesso);
-  },[movsDoMes,cats,orcamento,selMes]);
-  const orcamentoEstourado=categoriasEstouradas.length>0;
   const mediaSaldoLivre3Meses=useMemo(()=>{
     const meses=[1,2,3].map(n=>shiftMonth(today().slice(0,7),-n));
     const valores=meses.map(mk=>{
@@ -11434,29 +11165,6 @@ function AppMain({user, onLogout}) {
     .reduce((s,m)=>s+m.valor,0);
   // Saldo mensal puro
   const saldo=entradas-saidas-transferencias-(distribuidoNaoLivrePorMes[selMes]||0);
-
-  const desafioPato=useMemo(()=>{
-    const temParcelaAtrasada=dividas.some(d=>{
-      if(d.tipo==="cartao_desconto")return (d.parcelasStatus||[]).some(p=>!p.pago&&isPast(p.dataVencimento));
-      if(d.tipo==="ativa")return d.prazo&&isPast(d.prazo)&&(+d.pago<+d.total);
-      return false;
-    });
-    const fezAporteEsteMes=(movsDoMes.some(m=>m.tipo==="transferencia"&&m.subtipo!=="resgate"))||(alocacoes.some(a=>monthKey(a.data)===selMes&&a.itens.some(it=>it.tipo!=="livre")));
-    const itens=[
-      {label:"Nenhuma categoria estourou o orçamento",feito:!orcamentoEstourado},
-      {label:"Guardou mais pro futuro do que gastou no agora",feito:presenteVsFuturo.totalFuturo>=presenteVsFuturo.gastoSuperfluo&&(presenteVsFuturo.totalFuturo>0||presenteVsFuturo.gastoSuperfluo===0)},
-      {label:"Saldo do mês positivo",feito:saldo>=0},
-    ];
-    if(dividas.length>0){
-      itens.push({label:"Nenhuma parcela de dívida atrasada",feito:!temParcelaAtrasada});
-    }
-    if(objetivos.length>0||invests.length>0||dividas.length>0){
-      itens.push({label:"Fez pelo menos um aporte (objetivo/investimento/dívida)",feito:fezAporteEsteMes});
-    }
-    const completos=itens.filter(i=>i.feito).length;
-    return {itens,completos,total:itens.length};
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[orcamentoEstourado,presenteVsFuturo,saldo,dividas,objetivos,invests,movsDoMes,alocacoes,selMes]);
 
   const semanasLivres=useMemo(()=>{
     // Início da semana atual (domingo)
@@ -11558,7 +11266,6 @@ function AppMain({user, onLogout}) {
     return base+saldo;
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[selMes,movs,saldoMensal,distribuidoNaoLivrePorMes]);
-  const estaMorto=saldoFinal<0;
   const totalInvestido=invests.reduce((s,i)=>s+i.aporte,0);
   const totalFundoDivida=dividas.filter(d=>d.tipo==="fundo"&&!d.investId).reduce((s,d)=>s+(+d.pago||0),0);
   const totalObjetivos=objetivos.filter(o=>!o.investId).reduce((s,o)=>s+(+o.atual||0),0);
@@ -11949,18 +11656,6 @@ function AppMain({user, onLogout}) {
       </div>
 
       <NotepadWidget value={notas} onChange={setNotas}/>
-      {(()=>{
-        const progObj=objetivos.length===0?0:objetivos.reduce((s,o)=>s+(o.meta>0?Math.min(o.atual/o.meta,1):0),0)/objetivos.length*100;
-        const progDiv=dividas.length===0?0:dividas.reduce((s,d)=>s+(+d.total>0?Math.min(+d.pago/ +d.total,1):0),0)/dividas.length*100;
-        let combinado = dividas.length>0 ? progObj*0.65+progDiv*0.35 : progObj;
-        if(orcamentoEstourado) combinado -= 18;
-        combinado = Math.max(0,Math.min(100,combinado));
-        const stageCalc = combinado>=100?5 : combinado>=75?4 : combinado>=50?3 : combinado>=25?2 : combinado>=5?1 : 0;
-        const relaxado = !orcamentoEstourado && stageCalc>=3 && stageCalc<5 && dividas.length>0 && progDiv>0;
-        return <PatoMascote progresso={combinado} alerta={orcamentoEstourado} relaxado={relaxado} morto={estaMorto} correndo={saidas>entradas&&saldoFinal<saidas} onClickMorto={()=>setMortoReportOpen(true)} feedTrigger={feedTrigger} totalAlimentado={totalAlimentado}/>;
-      })()}
-
-
       {(
         <div className="m-hero">
           <div className="m-hero-bg" style={bgToStyle(BG_OPTIONS.find(b=>b.id===bgId)||BG_OPTIONS[0])}/>
@@ -12238,40 +11933,6 @@ function AppMain({user, onLogout}) {
                     <div style={{fontSize:11,fontFamily:"'DM Sans',sans-serif",textAlign:"center"}}>Nenhuma semana com espaço livre no momento</div>
                   </div>
                 )}
-              </div>
-              );
-
-              // ── Desafio do Pato 100% ── 
-              dc.desafioPato = showCard("desafioPato")&&(
-              <div key="desafioPato" className={CARD} style={{padding:16,height:"100%",overflow:"auto",position:"relative"}}>
-                {dashEditMode&&<DashDragHandle/>}
-                <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:12}}>
-                  <div style={{display:"flex",alignItems:"center",gap:8}}>
-                    <div style={{width:26,height:26,borderRadius:8,background:"rgba(255,196,32,0.2)",display:"flex",alignItems:"center",justifyContent:"center",color:"#8B6000"}}><Flower2 size={13} strokeWidth={2.2}/></div>
-                    <div>
-                      <div className="dash-h" style={{fontSize:12,fontWeight:500,color:"#1A1209",letterSpacing:".04em",textTransform:"uppercase",fontFamily:"'DM Mono',ui-monospace,monospace",lineHeight:1.2}}>Desafio do Pato 100%</div>
-                      <div style={{fontSize:9.5,color:"rgba(26,18,9,0.5)",fontFamily:"'DM Sans',sans-serif",textTransform:"capitalize"}}>{monthLabel(selMes)} · reseta todo mês</div>
-                    </div>
-                  </div>
-                  <span style={{display:"inline-flex",alignItems:"center",gap:6}}>
-                    <span style={{fontSize:12,fontWeight:700,color:desafioPato.completos===desafioPato.total?"#215010":"#8B6000",fontFamily:"'DM Sans',sans-serif"}}>{desafioPato.completos} de {desafioPato.total}</span>
-                    {!dashEditMode&&<button onClick={()=>setPatoMin(!patoMin)} aria-label={patoMin?"Expandir":"Minimizar"} aria-expanded={!patoMin} style={{background:"rgba(0,0,0,.06)",border:"none",borderRadius:8,width:26,height:26,display:"inline-flex",alignItems:"center",justifyContent:"center",cursor:"pointer",color:"#5A4A3A",fontSize:15,lineHeight:1,fontFamily:"inherit"}}>{patoMin?"+":"−"}</button>}
-                  </span>
-                </div>
-                <Bar value={desafioPato.completos} max={desafioPato.total} color={desafioPato.completos===desafioPato.total?"#2D9A1A":"#FFC420"} h={7}/>
-                {(dashEditMode||!patoMin)&&<><div style={{marginTop:12}}>
-                  {desafioPato.itens.map((item,idx)=>(
-                    <div key={idx} style={{display:"flex",alignItems:"center",gap:9,padding:"6px 0",borderBottom:idx<desafioPato.itens.length-1?"1px solid rgba(0,0,0,0.05)":"none"}}>
-                      <div style={{width:20,height:20,borderRadius:6,background:item.feito?"rgba(45,90,16,0.15)":"rgba(0,0,0,0.06)",border:`1px solid ${item.feito?"rgba(45,90,16,0.35)":"rgba(0,0,0,0.12)"}`,display:"flex",alignItems:"center",justifyContent:"center",color:"#215010",flexShrink:0}}>{item.feito&&<Check size={12} strokeWidth={3}/>}</div>
-                      <span style={{fontSize:12.5,color:item.feito?"#215010":"#5A4A3A",fontFamily:"'DM Sans',sans-serif",fontWeight:item.feito?600:500}}>{item.label}</span>
-                    </div>
-                  ))}
-                </div>
-                {desafioPato.completos===desafioPato.total&&(
-                  <div style={{marginTop:10,background:"rgba(255,196,32,0.15)",border:"1px solid rgba(255,196,32,0.4)",borderRadius:10,padding:"9px 12px",fontSize:12,color:"#8B6000",fontFamily:"'DM Sans',sans-serif",fontWeight:600,textAlign:"center",display:"flex",alignItems:"center",justifyContent:"center",gap:6}}>
-                    <PartyPopper size={13} strokeWidth={2.2}/>Desafio completo esse mês! Seu pato agradece.
-                  </div>
-                )}</>}
               </div>
               );
 
@@ -14494,37 +14155,6 @@ function AppMain({user, onLogout}) {
             );
           })()}
           <Btn variant="primary" onClick={()=>{setSaldoMensal({...saldoMensal,[selMes]:+editSaldoMes||0});setEditSaldoMes(null);}}><Check size={14} strokeWidth={2.5} style={{marginRight:4}}/>Salvar ajuste</Btn>
-        </div>
-      </Modal>
-      <Modal open={mortoReportOpen} onClose={()=>setMortoReportOpen(false)} title="Relatório do mês">
-        <div style={{display:"flex",flexDirection:"column",gap:14}}>
-          <div style={{background:"rgba(139,26,26,0.1)",border:"1px solid rgba(139,26,26,0.3)",borderRadius:12,padding:"14px 16px",textAlign:"center"}}>
-            <div style={{fontSize:11,fontWeight:500,color:"#8B1A1A",letterSpacing:".06em",textTransform:"uppercase",fontFamily:"'DM Mono',ui-monospace,monospace",marginBottom:4}}>Saldo negativo em {monthLabel(selMes)}</div>
-            <div className="num" style={{fontSize:22,fontWeight:700,color:"#8B1A1A"}}>{R(saldo)}</div>
-          </div>
-          <div>
-            <div style={{fontSize:12,fontWeight:700,color:"#1A1209",fontFamily:"'DM Sans',sans-serif",marginBottom:8}}>O que passou do planejado:</div>
-            {categoriasEstouradas.length===0?(
-              <div style={{fontSize:12,color:"#5A4A3A",fontFamily:"'DM Sans',sans-serif"}}>Nenhuma categoria específica estourou — o saldo negativo veio do total geral de gastos ter passado das entradas do mês.</div>
-            ):(
-              categoriasEstouradas.map((c,i)=>(
-                <div key={i} style={{display:"flex",justifyContent:"space-between",padding:"7px 0",borderBottom:"1px solid rgba(0,0,0,0.06)"}}>
-                  <span style={{fontSize:12,color:"#1A1209",fontFamily:"'DM Sans',sans-serif"}}><CatLabel text={c.nome} size={13}/></span>
-                  <span className="num" style={{fontSize:12,fontWeight:700,color:"#8B1A1A"}}>+{R(c.excesso)}</span>
-                </div>
-              ))
-            )}
-          </div>
-          <div style={{background:"rgba(91,163,212,0.1)",border:"1px solid rgba(91,163,212,0.3)",borderRadius:12,padding:"12px 14px"}}>
-            <div style={{fontSize:11,fontWeight:500,color:"#1A4A6E",letterSpacing:".06em",textTransform:"uppercase",fontFamily:"'DM Mono',ui-monospace,monospace",marginBottom:6}}>Como melhorar</div>
-            <div style={{fontSize:12,color:"#1A4A6E",fontFamily:"'DM Sans',sans-serif",lineHeight:1.6}}>
-              {categoriasEstouradas.length>0
-                ? <>Foque em reduzir gastos em <strong>{categoriasEstouradas[0].nome}</strong> no próximo mês — foi onde mais passou do planejado. Revise o orçamento dessa categoria ou ajuste o planejamento se ele estava irreal.</>
-                : <>Revise suas entradas e saídas do mês na aba Movimentos — pode ter algum gasto grande pontual, ou entradas que ainda não chegaram (verifique plantões pendentes).</>
-              }
-            </div>
-          </div>
-          <Btn variant="primary" onClick={()=>setMortoReportOpen(false)}>Entendi</Btn>
         </div>
       </Modal>
       <AlocacaoModal open={!!movDist} onClose={()=>setMovDist(null)}
