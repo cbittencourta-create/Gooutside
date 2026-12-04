@@ -8318,7 +8318,10 @@ function RotinaApp({userId,isMobile,onMenu,onTrocar}){
   const [diaOff,setDiaOff]=useState(0);
   const [tarefas,setTarefas]=useLS("v5_rot_tar",[],userId);
   const [diaLog,setDiaLog]=useLS("v5_rot_dialog",{},userId);
-  const tkInit={nome:"",ini:"",dur:30,rep:false,dias:[0,1,2,3,4,5,6]};
+  const [ajTempo,setAjTempo]=useLS("v5_rot_ajtempo",{},userId); // {data:{chaveDoBloco:inícioEmMin}} ajustes só daquele dia
+  const [ajustaK,setAjustaK]=useState("");
+  const [subAb,setSubAb]=useState(""); const [subIn,setSubIn]=useState({});
+  const tkInit={nome:"",ini:"",dur:30,rep:false,dias:[0,1,2,3,4,5,6],det:""};
   const [tk,setTk]=useState(tkInit);
   const dDia=addDays(hoje,diaOff);
   const ehHoje=dDia===hoje;
@@ -8334,8 +8337,8 @@ function RotinaApp({userId,isMobile,onMenu,onTrocar}){
     plts.filter(x=>x.data===addDays(d,-1)&&rotMin(x.horaInicio)!==null&&rotMin(x.horaFim)!==null&&rotMin(x.horaFim)<=rotMin(x.horaInicio)).forEach(x=>{
       out.push({k:"pc"+x.id,tipo:"plt",nome:"Plantão"+(x.empresa?" · "+x.empresa:""),ini:0,fim:rotMin(x.horaFim),nota:"continuação do plantão de ontem"});
     });
-    ativosEm(d).filter(h=>rotMin(h.hora)!==null).forEach(h=>{const ini=rotMin(h.hora);out.push({k:"h"+h.id,tipo:"hab",id:h.id,nome:h.nome,ini,fim:Math.min(1440,ini+(h.min||10)),feito:(log[d]||[]).includes(h.id)});});
-    tarefas.filter(t=>t.rep?(t.dias||[]).includes(dow(d)):t.data===d).forEach(t=>{const ini=rotMin(t.ini);if(ini===null)return;out.push({k:"t"+t.id,tipo:"tar",id:t.id,nome:t.nome,ini,fim:Math.min(1440,ini+(t.dur||30)),feito:(diaLog[d]||[]).includes(t.id),rep:!!t.rep});});
+    ativosEm(d).filter(h=>rotMin(h.hora)!==null).forEach(h=>{const i0=rotMin(h.hora),o=(ajTempo[d]||{})["h"+h.id],ini=o!=null?o:i0;out.push({k:"h"+h.id,tipo:"hab",id:h.id,nome:h.nome,ini,fim:Math.min(1440,ini+(h.min||10)),orig:i0,ajust:o!=null,feito:(log[d]||[]).includes(h.id)});});
+    tarefas.filter(t=>t.rep?(t.dias||[]).includes(dow(d)):t.data===d).forEach(t=>{const i0=rotMin(t.ini);if(i0===null)return;const o=(ajTempo[d]||{})["t"+t.id],ini=o!=null?o:i0;out.push({k:"t"+t.id,tipo:"tar",id:t.id,nome:t.nome,ini,fim:Math.min(1440,ini+(t.dur||30)),orig:i0,ajust:o!=null,sub:t.sub||[],feito:(diaLog[d]||[]).includes(t.id),rep:!!t.rep});});
     return out.sort((a,b)=>a.ini-b.ini||a.fim-b.fim);
   };
   const itensD=itensDoDia(dDia);
@@ -8377,8 +8380,44 @@ function RotinaApp({userId,isMobile,onMenu,onTrocar}){
   };
   const salvarTarefa=()=>{
     const nome=tk.nome.trim(); if(!nome||rotMin(tk.ini)===null||(tk.rep&&!tk.dias.length))return;
-    setTarefas([...tarefas,{id:uid(),nome,ini:tk.ini,dur:+tk.dur>0?+tk.dur:30,...(tk.rep?{rep:true,dias:tk.dias}:{data:dDia})}]);
+    const sub=(tk.det||"").split("\n").map(x=>x.replace(/^\s*(?:[-•*☐✓]\s*)?(?:\[[ xX]?\]\s*)?/,"").trim()).filter(Boolean).slice(0,30).map(t=>({id:uid(),t}));
+    setTarefas([...tarefas,{id:uid(),nome,ini:tk.ini,dur:+tk.dur>0?+tk.dur:30,...(sub.length?{sub}:{}),...(tk.rep?{rep:true,dias:tk.dias}:{data:dDia})}]);
     setTk({...tkInit,ini:""});
+  };
+  const setIni=(it,ni,casc)=>{
+    const dur=it.fim-it.ini; const alvo=Math.max(0,Math.min(1440-dur,Math.round(ni))); const delta=alvo-it.ini;
+    const dia={...(ajTempo[dDia]||{})}; dia[it.k]=alvo;
+    if(casc&&delta!==0)itensD.filter(x=>x.tipo!=="plt"&&x.k!==it.k&&(x.ini>it.ini||(x.ini===it.ini&&x.k>it.k))).forEach(x=>{const d2=x.fim-x.ini;dia[x.k]=Math.max(0,Math.min(1440-d2,x.ini+delta));});
+    setAjTempo({...ajTempo,[dDia]:dia});
+  };
+  const desfazAj=it=>{const dia={...(ajTempo[dDia]||{})};delete dia[it.k];setAjTempo({...ajTempo,[dDia]:dia});};
+  const toggleSub=sid=>{const a=diaLog[dDia]||[];setDiaLog({...diaLog,[dDia]:a.includes(sid)?a.filter(x=>x!==sid):[...a,sid]});};
+  const addSub=tid=>{const t=(subIn[tid]||"").trim(); if(!t)return; setTarefas(tarefas.map(x=>x.id===tid?{...x,sub:[...(x.sub||[]),{id:uid(),t}]}:x)); setSubIn({...subIn,[tid]:""});};
+  const remSub=(tid,sid)=>setTarefas(tarefas.map(x=>x.id===tid?{...x,sub:(x.sub||[]).filter(y=>y.id!==sid)}:x));
+  const detBloco=it=>{
+    const lista=it.sub||[]; const fe=diaLog[dDia]||[]; const nf=lista.filter(s=>fe.includes(s.id)).length; const abre=subAb===it.k;
+    return <div onClick={e=>e.stopPropagation()} style={{marginTop:10,borderTop:"1px solid rgba(var(--rot-rgb),.18)",paddingTop:8}}>
+      {lista.length>0&&<div style={{...lab,fontSize:9.5,marginBottom:2,color:"inherit",opacity:.7}}>{nf} de {lista.length} · detalhes</div>}
+      {lista.map(sb=>{const f=fe.includes(sb.id);return <div key={sb.id} style={{display:"flex",alignItems:"flex-start",gap:9,padding:"6px 0"}}>
+        <button role="checkbox" aria-checked={f} aria-label={sb.t} onClick={()=>toggleSub(sb.id)} style={{width:20,height:20,borderRadius:6,flexShrink:0,marginTop:1,cursor:"pointer",border:"2px solid "+(f?T.ink:"rgba(var(--rot-rgb),.4)"),background:f?T.ink:"transparent",color:T.sheet,fontSize:12,fontWeight:700,lineHeight:1,padding:0}}>{f?"✓":""}</button>
+        <span style={{flex:1,fontSize:14.5,lineHeight:1.35,wordBreak:"break-word",textDecoration:f?"line-through":"none",opacity:f?.55:1}}>{sb.t}</span>
+        <button aria-label="Remover detalhe" onClick={()=>remSub(it.id,sb.id)} style={{background:"none",border:"none",opacity:.4,cursor:"pointer",fontSize:15,padding:"0 4px",color:"inherit"}}>×</button>
+      </div>;})}
+      {(abre||lista.length>0)?<input autoFocus={abre&&lista.length===0} placeholder="+ detalhe (Enter para adicionar)" value={subIn[it.id]||""} onChange={e=>setSubIn({...subIn,[it.id]:e.target.value})} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();addSub(it.id);}}} style={{...inp,marginTop:4,padding:"8px 12px"}}/>
+        :<button style={{...btnS,padding:"4px 10px",fontSize:11.5,opacity:.75}} onClick={()=>setSubAb(it.k)}>+ detalhes</button>}
+    </div>;
+  };
+  const ctrl=it=>{
+    const aberto=ajustaK===it.k; const mb={...btnS,padding:"4px 10px",fontSize:11.5};
+    return <div onClick={e=>e.stopPropagation()} style={{marginTop:8,display:"flex",gap:6,flexWrap:"wrap",alignItems:"center"}}>
+      {!aberto?<button style={{...mb,opacity:.75}} onClick={()=>setAjustaK(it.k)}>⏱ Ajustar horário</button>:<>
+        <button style={mb} onClick={()=>setIni(it,it.ini-15,false)}>−15 min</button>
+        <button style={mb} onClick={()=>setIni(it,it.ini+15,true)}>+15 min e seguintes</button>
+        {ehHoje&&<button style={mb} onClick={()=>setIni(it,nowMin,false)}>Começar agora</button>}
+        <input type="time" aria-label="Novo horário" value={rotHora(it.ini)} onChange={e=>{const v=rotMin(e.target.value);if(v!==null)setIni(it,v,false);}} style={{...inp,width:138,padding:"4px 8px",fontSize:14}}/>
+        <button style={mb} onClick={()=>setAjustaK("")}>OK</button></>}
+      {it.ajust&&<button style={{...mb,borderStyle:"dashed"}} onClick={()=>desfazAj(it)}>↺ voltar para {rotHora(it.orig)}</button>}
+    </div>;
   };
   const encaixar=(a,b)=>{
     setTk({...tkInit,ini:rotHora(a),dur:Math.min(60,Math.max(15,Math.round((b-a)/5)*5))});
@@ -8597,6 +8636,7 @@ function RotinaApp({userId,isMobile,onMenu,onTrocar}){
                 <div style={{flex:1,paddingBottom:8}}>
                   <div style={{fontSize:13.5,color:"rgba(var(--rot-rgb),.7)",fontStyle:"italic",paddingTop:1}}>Livre · {rotDur(r.b-r.a)}{r.passou?" (já passou)":""}</div>
                   {!r.passou&&<button style={{...btnS,padding:"4px 12px",fontSize:12,marginTop:6}} onClick={()=>encaixar(r.a,r.b)}>+ Encaixar aqui</button>}
+                  {(()=>{const nx=!r.passou&&itensD.find(x=>x.ini===r.b);return nx&&nx.tipo!=="plt"?<button style={{...btnS,padding:"4px 12px",fontSize:12,marginTop:6,marginLeft:6}} onClick={()=>setIni(nx,r.a,false)}>↑ Puxar «{nx.nome.length>18?nx.nome.slice(0,17)+"…":nx.nome}» para {rotHora(r.a)}</button>:null;})()}
                 </div>
               </div>);}
             const it=r.it, dur=r.b-r.a, alt=Math.min(170,Math.max(64,dur));
@@ -8615,6 +8655,8 @@ function RotinaApp({userId,isMobile,onMenu,onTrocar}){
                     </div>
                     {it.tipo==="tar"&&(conf2===it.k?<button style={{...btnS,padding:"4px 10px",fontSize:11.5,color:"#A8321E",borderColor:"#A8321E",background:"#fff"}} onClick={e=>{e.stopPropagation();setTarefas(tarefas.filter(x=>x.id!==it.id));setConf2("");}}>Excluir?</button>:<button aria-label="Excluir bloco" style={{...btnS,padding:"2px 9px",fontSize:13,opacity:.6}} onClick={e=>{e.stopPropagation();setConf2(it.k);}}>×</button>)}
                   </div>
+                  {it.tipo==="tar"&&detBloco(it)}
+                  {it.tipo!=="plt"&&ctrl(it)}
                 </div>
               </div>);
           })}
@@ -8633,6 +8675,8 @@ function RotinaApp({userId,isMobile,onMenu,onTrocar}){
           <Titulo k={rotuloDia.toLowerCase()+" · "+br(dDia)} t="Adicionar bloco"/>
           <div style={lab}>O que é</div>
           <input style={{...inp,marginTop:6}} value={tk.nome} placeholder="Ex.: estudar cardiologia" onChange={e=>setTk({...tk,nome:e.target.value})} onKeyDown={e=>{if(e.key==="Enter")salvarTarefa();}}/>
+          <div style={{...lab,marginTop:14}}>Detalhes (opcional, um por linha)</div>
+          <textarea rows={3} style={{...inp,marginTop:6,resize:"vertical",lineHeight:1.4}} value={tk.det} placeholder={"Ex.:\nLer o capítulo de IC\nFazer 20 questões\nRevisar erros"} onChange={e=>setTk({...tk,det:e.target.value})}/>
           <div style={{display:"flex",gap:12,flexWrap:"wrap",marginTop:14}}>
             <div style={{flex:"1 1 130px"}}><div style={lab}>Começa às</div><input type="time" style={{...inp,marginTop:6}} value={tk.ini} onChange={e=>setTk({...tk,ini:e.target.value})}/></div>
             <div style={{flex:"1 1 130px"}}><div style={lab}>Dura (min)</div><input type="number" inputMode="numeric" min="5" step="5" style={{...inp,marginTop:6}} value={tk.dur} onChange={e=>setTk({...tk,dur:e.target.value})}/></div>
@@ -9509,6 +9553,31 @@ function ImportacaoModal({open, onClose, onImport, cats, movsHistorico}) {
                 ❓ {txns.filter(t=>!t.confiante).length} transaç{txns.filter(t=>!t.confiante).length===1?"ão":"ões"} sem categoria certa — confira as marcadas em amarelo abaixo
               </div>
             )}
+            {(()=>{
+              const gm={}; txns.forEach((t,i)=>{ if(t.confiante)return; const k=palavrasChave(t.desc).slice(0,2).join(" ")||String(t.desc||"").toLowerCase(); (gm[k]=gm[k]||{k,nome:t.desc,tipo:t.tipo,idx:[],total:0}); gm[k].idx.push(i); gm[k].total+=t.valor||0; });
+              const grupos=Object.values(gm).sort((x,y)=>y.total-x.total);
+              if(!grupos.length)return null;
+              const aplicar=(g,cat)=>{ if(!cat)return; const set=new Set(g.idx); setTxns(txns.map((x,j)=>set.has(j)?{...x,categoria:cat,confiante:true}:x)); };
+              return (
+                <div style={{background:"rgba(255,255,255,.7)",border:"1px solid rgba(212,168,67,0.5)",borderRadius:12,padding:"10px 12px",marginBottom:10}}>
+                  <div style={{fontSize:11.5,fontWeight:700,color:"#6B4C00",fontFamily:"'DM Sans',sans-serif",marginBottom:6}}>Categorizar em grupo ({grupos.length}): uma escolha vale para todos do mesmo lugar</div>
+                  <div style={{display:"flex",flexDirection:"column",gap:6}}>
+                    {grupos.map(g=>(
+                      <div key={g.k} style={{display:"flex",gap:8,alignItems:"center"}}>
+                        <div style={{flex:1,minWidth:0,fontSize:12,fontFamily:"'DM Sans',sans-serif",color:"#1A1209"}}>
+                          <div style={{fontWeight:600,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{g.nome}</div>
+                          <div style={{fontSize:10.5,color:"#5A4A3A"}}>{g.idx.length>1?g.idx.length+" lançamentos · ":""}{R(g.total)}</div>
+                        </div>
+                        <select value="" onChange={e=>aplicar(g,e.target.value)} className="plt-select" style={{fontSize:11,border:"1px solid rgba(212,168,67,0.6)",borderRadius:8,padding:"6px 6px",background:"rgba(212,168,67,0.15)",color:"#1A1209",maxWidth:"48%"}}>
+                          <option value="">Categoria…</option>
+                          {g.tipo==="entrada"?CATS_REC.map(c=><option key={c} value={c}>{c}</option>):CATS_DESP.map(c=><option key={c} value={c}>{c}</option>)}
+                        </select>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
             <div style={{display:"flex",gap:6,marginBottom:10}}>
               <button onClick={()=>toggleAll(true)} style={{flex:1,background:"rgba(45,90,16,0.1)",border:"1px solid rgba(45,90,16,0.25)",borderRadius:8,padding:"6px",fontSize:11,fontWeight:700,color:"#2D5A10",cursor:"pointer",fontFamily:"inherit"}}>Selecionar tudo</button>
               <button onClick={()=>toggleAll(false)} style={{flex:1,background:"rgba(0,0,0,0.06)",border:"1px solid rgba(0,0,0,0.12)",borderRadius:8,padding:"6px",fontSize:11,fontWeight:700,color:"#5A4A3A",cursor:"pointer",fontFamily:"inherit"}}>Desmarcar tudo</button>
@@ -9548,7 +9617,7 @@ function ImportacaoModal({open, onClose, onImport, cats, movsHistorico}) {
               ))}
             </div>
             <button onClick={confirmar} disabled={total===0} style={{width:"100%",display:"flex",alignItems:"center",justifyContent:"center",gap:6,background:total===0?"rgba(0,0,0,0.1)":"#B91D55",border:"none",borderRadius:14,padding:"14px",fontSize:14,fontWeight:700,color:"#fff",cursor:total===0?"default":"pointer",fontFamily:"inherit"}}>
-              <Check size={15} strokeWidth={2.5}/> Importar {total} transação{total!==1?"ões":""}
+              <Check size={15} strokeWidth={2.5}/> Importar {total} transaç{total!==1?"ões":"ão"}
             </button>
           </div>
         )}
@@ -10617,6 +10686,66 @@ function FluxoSankey({entradas,despesas,investido,cats,rotulo}){
       {R2.map((n,i)=><g key={n.n}><rect x={n.x} y={n.y} width={bw} height={n.h} fill={n.c} rx="1.5"/><text x={n.x-6} y={ly[i]-1} textAnchor="end" style={tn}>{n.n.length>26?n.n.slice(0,25)+"…":n.n}</text><text x={n.x-6} y={ly[i]+12} textAnchor="end" style={tv}>{R(n.v)} · {pct(n.v)}</text></g>)}
     </svg>
     <div style={{fontSize:12,color:"rgba(26,18,9,.65)",marginTop:6,lineHeight:1.5}}>{e>0?(falta>0?"Neste mês saiu "+R(falta)+" além da renda (veio do saldo anterior).":"Você guardou "+Math.round((sobra+iv)/e*100)+"% da renda"+(iv>0?" ("+R(iv)+" investidos"+(sobra>0?" e "+R(sobra)+" de sobra":"")+")":"")+"."):"Sem renda lançada neste mês."}</div>
+  </div>;
+}
+
+// ── Fixos do mês: aluguel, assinaturas, salário… lançados com 1 toque ──────
+function FixosMes({userId,mes,movs,setMovs,cartoes,cats}){
+  const [fixos,setFixos]=useLS("v5_fin_fixos",[],userId);
+  const [aberto,setAberto]=useState(false);
+  const [form,setForm]=useState(null); // fixo em edição/criação
+  const [vals,setVals]=useState({});
+  const [ok,setOk]=useState("");
+  const [y,m]=mes.split("-").map(Number); const ultimo=new Date(y,m,0).getDate();
+  const dataDe=f=>mes+"-"+String(Math.min(Math.max(+f.dia||1,1),ultimo)).padStart(2,"0");
+  const feito=f=>movs.some(x=>x.fixoId===f.id&&(x.data||"").slice(0,7)===mes);
+  const pend=fixos.filter(f=>!feito(f));
+  const valorDe=f=>{const v=vals[f.id]!=null?numBR(vals[f.id]):f.valor;return isFinite(v)&&v>0?v:f.valor;};
+  const mk=f=>({id:uid(),tipo:f.tipo,descricao:f.descricao,valor:valorDe(f),categoria:f.categoria,data:dataDe(f),formaPagamento:f.tipo==="entrada"?"dinheiro":(f.formaPagamento||"pix"),cartaoId:f.formaPagamento==="cartao"?(f.cartaoId||""):"",fixoId:f.id});
+  const lancar=lista=>{ if(!lista.length)return; setMovs([...lista.map(mk),...movs]); setVals({}); setOk(lista.length+" lançado"+(lista.length>1?"s":"")+" ✓"); setTimeout(()=>setOk(""),2500); };
+  const salvarForm=()=>{
+    const v=numBR(form.valor); if(!form.descricao.trim()||!(v>0)||!form.categoria)return;
+    const f={...form,descricao:form.descricao.trim(),valor:v,dia:Math.min(Math.max(+form.dia||1,1),31)};
+    setFixos(fixos.some(x=>x.id===f.id)?fixos.map(x=>x.id===f.id?f:x):[...fixos,f]); setForm(null);
+  };
+  const novoForm=()=>setForm({id:uid(),tipo:"saida",descricao:"",valor:"",dia:"5",categoria:"",formaPagamento:"pix",cartaoId:""});
+  const inp={background:"#F5F0E8",border:"1.5px solid #DDD5C8",borderRadius:10,padding:"9px 11px",color:"#1A1209",fontSize:13.5,outline:"none",fontFamily:"inherit",minWidth:0,width:"100%"};
+  const pill=a=>({background:a?C.magentaDark:"rgba(0,0,0,0.06)",color:a?"#fff":"#1A1209",border:"none",borderRadius:9,padding:"7px 11px",fontSize:11.5,fontWeight:700,cursor:"pointer",fontFamily:"'DM Sans',sans-serif"});
+  const resumo=fixos.length===0?"Aluguel, assinaturas, salário…":(pend.length===0?"Tudo lançado neste mês ✓":pend.length+" por lançar · "+R(pend.filter(f=>f.tipo==="saida").reduce((s,f)=>s+valorDe(f),0))+" em saídas");
+  return <div className="card" style={{padding:"12px 14px",marginBottom:10,borderRadius:14}}>
+    <button onClick={()=>setAberto(!aberto)} aria-expanded={aberto} style={{display:"flex",width:"100%",justifyContent:"space-between",alignItems:"center",gap:10,background:"none",border:"none",padding:0,cursor:"pointer",fontFamily:"inherit",textAlign:"left"}}>
+      <span><span style={{display:"block",fontSize:12,fontWeight:500,letterSpacing:".04em",textTransform:"uppercase",fontFamily:"'DM Mono',ui-monospace,monospace",color:"#1A1209"}}>Fixos do mês</span><span style={{fontSize:12,color:pend.length?"#8B6F14":"rgba(26,18,9,.55)",fontWeight:pend.length?700:400}}>{resumo}</span></span>
+      <span style={{fontSize:16,color:"#5A4A3A"}}>{aberto?"−":"+"}</span>
+    </button>
+    {ok&&<div style={{marginTop:8,fontSize:12,fontWeight:700,color:"#2D5A10"}}>{ok}</div>}
+    {aberto&&<div style={{marginTop:10}}>
+      {pend.length>0&&<button onClick={()=>lancar(pend)} style={{width:"100%",background:"linear-gradient(135deg,#C8235F,#9B1448)",border:"none",borderRadius:12,padding:"11px",fontSize:13.5,fontWeight:700,color:"#fff",cursor:"pointer",fontFamily:"inherit",marginBottom:10}}>Lançar os {pend.length} de {mes.slice(5)}/{mes.slice(0,4)}</button>}
+      {fixos.map(f=>{const fz=feito(f); return <div key={f.id} style={{display:"flex",alignItems:"center",gap:8,padding:"8px 0",borderTop:"1px solid rgba(0,0,0,.07)",opacity:fz?.55:1}}>
+        <div style={{flex:1,minWidth:0}}>
+          <div style={{fontSize:13,fontWeight:600,fontFamily:"'DM Sans',sans-serif",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{f.descricao}</div>
+          <div style={{fontSize:10.5,color:"rgba(26,18,9,.55)"}}>dia {f.dia} · {f.categoria}</div>
+        </div>
+        {fz?<span style={{fontSize:11.5,fontWeight:700,color:"#2D5A10"}}>✓ lançado</span>:<>
+          <input inputMode="decimal" aria-label={"Valor de "+f.descricao} value={vals[f.id]!=null?vals[f.id]:String(f.valor).replace(".",",")} onChange={e=>setVals({...vals,[f.id]:e.target.value})} style={{...inp,width:84,textAlign:"right",padding:"7px 8px",color:f.tipo==="entrada"?"#2D5A10":"#8B1043",fontWeight:700}}/>
+          <button onClick={()=>lancar([f])} style={pill(true)}>Lançar</button></>}
+        <button onClick={()=>setForm({...f,valor:String(f.valor).replace(".",","),dia:String(f.dia)})} aria-label="Editar" style={{background:"none",border:"none",cursor:"pointer",color:"rgba(26,18,9,.45)",fontSize:13,padding:4}}>✎</button>
+      </div>;})}
+      {!form&&<button onClick={novoForm} style={{...pill(false),marginTop:8,width:"100%",padding:"10px"}}>+ Novo fixo</button>}
+      {form&&<div style={{marginTop:10,display:"grid",gap:8,background:"rgba(0,0,0,.03)",borderRadius:12,padding:10}}>
+        <div style={{display:"flex",gap:6}}><button onClick={()=>setForm({...form,tipo:"saida",categoria:""})} style={pill(form.tipo==="saida")}>Saída</button><button onClick={()=>setForm({...form,tipo:"entrada",categoria:""})} style={pill(form.tipo==="entrada")}>Entrada</button></div>
+        <input style={inp} placeholder="Descrição (ex.: Aluguel)" value={form.descricao} onChange={e=>setForm({...form,descricao:e.target.value})}/>
+        <div style={{display:"flex",gap:8}}><input style={inp} inputMode="decimal" placeholder="Valor" value={form.valor} onChange={e=>setForm({...form,valor:e.target.value})}/><input style={{...inp,maxWidth:90}} inputMode="numeric" placeholder="Dia" value={form.dia} onChange={e=>setForm({...form,dia:e.target.value})}/></div>
+        <select value={form.categoria} onChange={e=>setForm({...form,categoria:e.target.value})} className="filter-select" style={inp}><option value="">Categoria…</option>{opcoesCategoria(form.tipo,cats).map(o=><option key={o} value={o}>{o}</option>)}</select>
+        {form.tipo==="saida"&&<div style={{display:"flex",gap:6,flexWrap:"wrap"}}>{[["dinheiro","Dinheiro"],["pix","Pix"],["debito","Débito"],["cartao","Cartão"]].map(([v,l])=><button key={v} onClick={()=>setForm({...form,formaPagamento:v,cartaoId:v==="cartao"?(form.cartaoId||cartoes[0]?.id||""):""})} style={pill(form.formaPagamento===v)}>{l}</button>)}</div>}
+        {form.tipo==="saida"&&form.formaPagamento==="cartao"&&cartoes.length>0&&<select value={form.cartaoId} onChange={e=>setForm({...form,cartaoId:e.target.value})} className="filter-select" style={inp}><option value="">Qual cartão?</option>{cartoes.map(c=><option key={c.id} value={c.id}>{c.nome}</option>)}</select>}
+        <div style={{display:"flex",gap:8}}>
+          <button onClick={salvarForm} style={{flex:2,background:C.green,border:"none",borderRadius:10,padding:"10px",fontSize:13,fontWeight:700,color:"#fff",cursor:"pointer",fontFamily:"inherit"}}>Salvar fixo</button>
+          {fixos.some(x=>x.id===form.id)&&<button onClick={()=>{setFixos(fixos.filter(x=>x.id!==form.id));setForm(null);}} style={{...pill(false),color:"#8B1A1A"}}>Excluir</button>}
+          <button onClick={()=>setForm(null)} style={pill(false)}>Cancelar</button>
+        </div>
+        <div style={{fontSize:10.5,color:"rgba(26,18,9,.5)"}}>Todo mês ele aparece aqui. O valor pode ser ajustado antes de lançar (conta de luz, por exemplo).</div>
+      </div>}
+    </div>}
   </div>;
 }
 
@@ -11862,6 +11991,7 @@ function AppMain({user, onLogout}) {
         {tab==="dashboard"&&(
           <div className="fade">
             <LancamentoRapido movs={movs} cartoes={cartoes} cats={cats} onSalvar={salvarRapido} onEditar={editarRapido}/>
+            <FixosMes userId={userId} mes={selMes} movs={movs} setMovs={setMovs} cartoes={cartoes} cats={cats}/>
             <div style={{display:"flex",justifyContent:"flex-end",flexWrap:"wrap",gap:8,marginBottom:10}}>
               <button onClick={()=>setDashEditMode(!dashEditMode)} style={{background:dashEditMode?C.magenta:"rgba(251,249,245,0.6)",border:`1px solid ${dashEditMode?C.magenta:"rgba(0,0,0,0.12)"}`,borderRadius:12,padding:"8px 14px",fontSize:12,fontWeight:700,color:dashEditMode?"#fff":"#1A1209",cursor:"pointer",fontFamily:"'DM Sans',sans-serif",display:"flex",alignItems:"center",gap:6,boxShadow:"0 2px 8px rgba(0,0,0,0.08)"}}>
                 {dashEditMode?<Check size={14} strokeWidth={2.5}/>:<LayoutGrid size={14} strokeWidth={2.2}/>}
