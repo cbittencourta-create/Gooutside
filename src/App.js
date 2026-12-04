@@ -10467,36 +10467,76 @@ function DesejosTab({userId}){
 }
 
 // ── Fluxo da renda (Sankey): Renda → Despesas / Investido / Sobra → categorias ──
-function FluxoSankey({entradas,despesas,investido,cats,rotulo}){
+// ── Sugestão de poupança: reparte a sobra do mês entre os objetivos (prazo mais curto primeiro) ──
+function sugerirPoupanca(sobra,objs){
+  const L=(objs||[]).map(o=>{
+    const falta=(+o.meta||0)-(+o.atual||0); if(!(falta>0.5))return null;
+    const dias=o.prazo?daysUntil(o.prazo):null;
+    const meses=dias==null?null:(dias>0?Math.max(1,Math.round(dias/30.4)):0);
+    const mensal=dias==null?null:(meses>0?falta/meses:falta);
+    return {n:o.nome||"Objetivo",falta,dias,meses,mensal,aloc:0};
+  }).filter(Boolean).sort((a,b)=>(a.dias==null?1e9:a.dias)-(b.dias==null?1e9:b.dias));
+  let rest=Math.max(0,+sobra||0);
+  L.forEach(o=>{if(o.mensal==null||rest<=0)return; const v=Math.min(o.mensal,o.falta,rest); o.aloc+=v; rest-=v;});
+  for(let it=0;it<3&&rest>0.5;it++){
+    const pool=L.filter(o=>o.falta-o.aloc>0.5); const tot=pool.reduce((a,o)=>a+(o.falta-o.aloc),0); if(!tot)break;
+    const base=rest; for(const o of pool){const v=Math.min(o.falta-o.aloc,base*(o.falta-o.aloc)/tot); o.aloc+=v; rest-=v;}
+  }
+  const itens=L.filter(o=>o.aloc>=0.5).map(o=>{
+    const v=Math.round(o.aloc*100)/100;
+    let motivo;
+    if(o.dias==null)motivo="sem prazo; fica com parte do que sobra, proporcional ao que falta";
+    else if(o.meses===0)motivo="prazo vencido; faltam "+R(o.falta);
+    else{const cobre=o.mensal>0?Math.min(100,Math.round(o.aloc/o.mensal*100)):100; motivo="prazo em "+o.meses+(o.meses===1?" mês":" meses")+", precisa de "+R(o.mensal)+"/mês"+(cobre>=100?" (coberto)":" (cobre "+cobre+"%)");}
+    return {n:o.n,v,motivo};
+  });
+  if(rest>=0.5||itens.length===0)itens.push({n:"Reserva livre",v:Math.round(rest*100)/100,reserva:true,motivo:L.length===0?"você ainda não tem objetivos com valor a juntar; crie um em Objetivos":"todos os objetivos já têm o necessário; vai para a reserva"});
+  return {itens};
+}
+
+function FluxoSankey({entradas,despesas,investido,cats,rotulo,objetivos}){
   const e=Math.max(0,+entradas||0), d=Math.max(0,+despesas||0), iv=Math.max(0,+investido||0);
   const T=Math.max(e,d+iv);
   if(T<=0)return <div style={{textAlign:"center",padding:"22px 8px",fontSize:13,color:"rgba(26,18,9,.55)"}}>Sem lançamentos neste mês ainda.</div>;
   const sobra=Math.max(0,e-d-iv), falta=Math.max(0,d+iv-e);
+  const sg=sobra>0?sugerirPoupanca(sobra,objetivos):{itens:[]};
   const lista=(cats||[]).filter(c=>c[1]>0).sort((a,b)=>b[1]-a[1]);
   const topo=lista.slice(0,5), resto=lista.slice(5).reduce((s,c)=>s+c[1],0);
   const dir=[...topo]; if(resto>0)dir.push(["Despesas menores",resto]);
   const somaDir=dir.reduce((s,c)=>s+c[1],0); if(d-somaDir>0.5)dir.push(["Outras",d-somaDir]);
   const esq=[{n:"Renda",v:e,c:"#9AAE85"}]; if(falta>0)esq.push({n:"Saldo anterior",v:falta,c:"#B9A98F"});
   const meio=[]; if(d>0)meio.push({n:"Despesas",v:d,c:"#8A5A44"}); if(iv>0)meio.push({n:"Investido",v:iv,c:"#B8944F"}); if(sobra>0)meio.push({n:"Sobra",v:sobra,c:"#8E9A8C"});
-  const W=340,H=236,top0=8,gap=5,bw=8,x0=2,x1=158,x2=W-bw-2;
-  const ng=Math.max(esq.length,meio.length,dir.length)-1;
-  const k=(H-top0*2-ng*gap)/T;
-  const lay=(nodes,x,kk=k)=>{let y=top0+((H-top0*2-(nodes.length-1)*gap-nodes.reduce((s,n)=>s+n.v*kk,0))/2);return nodes.map(n=>{const h=Math.max(n.v*kk,2);const r={...n,x,y,h};y+=h+gap;return r;});};
-  const L=lay(esq.filter(n=>n.v>0),x0), M=lay(meio,x1);
   const cor=["#8A5A44","#A4614A","#B27A65","#BF9380","#C9A998","#D3BBAE","#C9A998","#BAA595"];
-  const kR=d>0?Math.min((H-top0*2-(dir.length-1)*gap)/d,k*4):k;
-  const R2=lay(dir.map((c,i)=>({n:c[0],v:c[1],c:cor[i%cor.length]})),x2,kR);
+  const verdes=["#7F9A7A","#98AF8E","#6F8F86","#A9BD9A","#8CA79B"];
+  const dn=dir.map((c,i)=>({n:c[0],v:c[1],c:cor[i%cor.length],from:"Despesas"}));
+  if(iv>0)dn.push({n:"Já investido",v:iv,c:"#B8944F",from:"Investido",extra:5});
+  const reais=sg.itens.filter(x=>!x.reserva), reserva=sg.itens.find(x=>x.reserva);
+  const gv=reais.slice(0,3).map(x=>({n:x.n,v:x.v}));
+  const outrosV=reais.slice(3).reduce((q,x)=>q+x.v,0); if(outrosV>0.5)gv.push({n:"Outros objetivos",v:outrosV});
+  if(reserva&&reserva.v>0.5)gv.push({n:"Reserva livre",v:reserva.v});
+  gv.forEach((x,i)=>dn.push({n:x.n,v:x.v,c:x.n==="Reserva livre"?"#B7B09A":verdes[i%verdes.length],from:"Sobra",extra:i===0?5:0}));
+  const W=340,top0=8,gap=5,bw=8,x0=2,x1=158,x2=W-bw-2;
+  const H=Math.max(236,dn.length*19+16);
+  const ng=Math.max(esq.length,meio.length)-1;
+  const k=(H-top0*2-ng*gap)/T;
+  const lay=(nodes,x,kk=k,mh=2)=>{const tot=nodes.reduce((q,n)=>q+Math.max(n.v*kk,mh)+(n.extra||0),0)+(nodes.length-1)*gap;let y=top0+(H-top0*2-tot)/2;return nodes.map(n=>{y+=(n.extra||0);const h=Math.max(n.v*kk,mh);const r={...n,x,y,h};y+=h+gap;return r;});};
+  const L=lay(esq.filter(n=>n.v>0),x0), M=lay(meio,x1);
+  const somaR=dn.reduce((q,n)=>q+n.v,0), extrasR=dn.reduce((q,n)=>q+(n.extra||0),0);
+  const MH=14; let kR=somaR>0?Math.min((H-top0*2-(dn.length-1)*gap-extrasR)/somaR,k*4):k;
+  const totR=kk=>dn.reduce((a,n)=>a+Math.max(n.v*kk,MH),0)+(dn.length-1)*gap+extrasR;
+  for(let q=0;q<40&&totR(kR)>H-top0*2;q++)kR*=0.94;
+  const R2=lay(dn,x2,kR,MH);
   const links=[];
   const ribbon=(a,ya,b,yb,h,c,key,h2)=>{const xa=a.x+bw,xb=b.x,m=(xa+xb)/2,g=h2==null?h:h2;return <path key={key} d={`M${xa},${ya} C${m},${ya} ${m},${yb} ${xb},${yb} L${xb},${yb+g} C${m},${yb+g} ${m},${ya+h} ${xa},${ya+h} Z`} fill={c} opacity=".28"/>;};
   // esquerda → meio, preenchendo na ordem
   const usadoL={}, usadoM={};
   L.forEach(l=>{let rest=l.v; M.forEach(m=>{const cap=m.v-(usadoM[m.n]||0); const v=Math.min(rest,cap); if(v>0.001){const h=v*k; links.push(ribbon(l,l.y+(usadoL[l.n]||0),m,m.y+(usadoM[m.n]||0),h,m.c,"a"+l.n+m.n)); usadoL[l.n]=(usadoL[l.n]||0)+h; usadoM[m.n]=(usadoM[m.n]||0)+h; rest-=v;}});});
-  // Despesas → categorias
-  const md=M.find(m=>m.n==="Despesas"); let yy=md?md.y:0;
-  if(md)R2.forEach(r=>{links.push(ribbon(md,yy,r,r.y,r.v*k,r.c,"b"+r.n,r.h)); yy+=r.v*k;});
+  // meio → direita (Despesas → categorias, Investido → já investido, Sobra → objetivos sugeridos)
+  const yy={};
+  R2.forEach(r=>{const src=M.find(m=>m.n===r.from); if(!src)return; if(yy[r.from]==null)yy[r.from]=src.y; links.push(ribbon(src,yy[r.from],r,r.y,r.v*k,r.c,"b"+r.n,r.h)); yy[r.from]+=r.v*k;});
   // rótulos da direita sem sobreposição
-  const ly=[]; R2.forEach((r,i)=>{let y=r.y+r.h/2; if(i>0)y=Math.max(y,ly[i-1]+23); ly.push(y);});
-  for(let i=ly.length-1;i>=0;i--){const lim=i===ly.length-1?H-10:ly[i+1]-23; if(ly[i]>lim)ly[i]=lim;}
+  const ly=[]; R2.forEach((r,i)=>{let y=r.y+r.h/2; if(i>0)y=Math.max(y,ly[i-1]+15); ly.push(y);});
+  for(let i=ly.length-1;i>=0;i--){const lim=i===ly.length-1?H-8:ly[i+1]-15; if(ly[i]>lim)ly[i]=lim;}
   const pct=v=>Math.round(v/T*100)+"%";
   const halo={paintOrder:"stroke",stroke:"#FFFCF4",strokeWidth:3,strokeLinejoin:"round"};
   const tn={fontSize:10,fontWeight:600,fill:"#1A1209",fontFamily:"'DM Sans',sans-serif",...halo};
@@ -10507,9 +10547,16 @@ function FluxoSankey({entradas,despesas,investido,cats,rotulo}){
       {links}
       {L.map(n=><g key={n.n}><rect x={n.x} y={n.y} width={bw} height={n.h} fill={n.c} rx="1.5"/><text x={n.x+bw+6} y={n.y+n.h/2-1} style={tn}>{n.n}</text><text x={n.x+bw+6} y={n.y+n.h/2+10.5} style={tv}>{R(n.v)}{n.n==="Renda"?" · "+pct(n.v):""}</text></g>)}
       {M.map(n=><g key={n.n}><rect x={n.x} y={n.y} width={bw} height={n.h} fill={n.c} rx="1.5"/><text x={n.x-6} y={n.y+n.h/2-1} textAnchor="end" style={tn}>{n.n}</text><text x={n.x-6} y={n.y+n.h/2+10.5} textAnchor="end" style={tv}>{R(n.v)} · {pct(n.v)}</text></g>)}
-      {R2.map((n,i)=><g key={n.n}><rect x={n.x} y={n.y} width={bw} height={n.h} fill={n.c} rx="1.5"/><text x={n.x-6} y={ly[i]-1} textAnchor="end" style={tn}>{n.n.length>20?n.n.slice(0,19)+"…":n.n}</text><text x={n.x-6} y={ly[i]+10.5} textAnchor="end" style={tv}>{R(n.v)} · {pct(n.v)}</text></g>)}
+      {R2.map((n,i)=><g key={n.n}><rect x={n.x} y={n.y} width={bw} height={n.h} fill={n.c} rx="1.5"/><text x={n.x-6} y={ly[i]+3.5} textAnchor="end" style={tn}>{n.n.length>17?n.n.slice(0,16)+"…":n.n}<tspan style={{fontWeight:400,fill:"rgba(26,18,9,.65)"}}>{"  "+R(n.v)}</tspan></text></g>)}
     </svg>
     <div style={{fontSize:12,color:"rgba(26,18,9,.65)",marginTop:6,lineHeight:1.5}}>{e>0?(falta>0?"Neste mês saiu "+R(falta)+" além da renda (veio do saldo anterior).":"Você guardou "+Math.round((sobra+iv)/e*100)+"% da renda"+(iv>0?" ("+R(iv)+" investidos"+(sobra>0?" e "+R(sobra)+" de sobra":"")+")":"")+"."):"Sem renda lançada neste mês."}</div>
+    {sobra>0&&sg.itens.length>0&&<div style={{marginTop:10,paddingTop:10,borderTop:"1px solid rgba(0,0,0,.08)"}}>
+      <div style={{fontSize:11,fontWeight:500,letterSpacing:".05em",textTransform:"uppercase",fontFamily:"'DM Mono',ui-monospace,monospace",color:"#1A1209",marginBottom:6}}>Sugestão para a sobra de {R(sobra)}</div>
+      {sg.itens.map(x=><div key={x.n} style={{display:"flex",justifyContent:"space-between",gap:10,padding:"5px 0",fontSize:12.5,fontFamily:"'DM Sans',sans-serif"}}>
+        <span style={{minWidth:0}}><b style={{fontWeight:600}}>{x.n}</b><span style={{display:"block",fontSize:11,color:"rgba(26,18,9,.55)"}}>{x.motivo}</span></span>
+        <span className="num" style={{fontWeight:700,color:"#2D5A10",whiteSpace:"nowrap"}}>{R(x.v)}</span>
+      </div>)}
+    </div>}
   </div>;
 }
 
@@ -12582,7 +12629,7 @@ function AppMain({user, onLogout}) {
             <div className={CARD} style={{marginBottom:10,padding:"16px 14px"}}>
               <div style={{fontSize:12,fontWeight:500,color:"#1A1209",letterSpacing:".04em",textTransform:"uppercase",fontFamily:"'DM Mono',ui-monospace,monospace",marginBottom:10,padding:"0 4px"}}>Para onde foi sua renda</div>
               {(()=>{const g={};movsDoMes.filter(m=>m.tipo==="saida").forEach(m=>{const pai=m.categoria.includes("·")?m.categoria.split("·")[0].trim():m.categoria;const nm=(pai||"Outros").replace(/^[^\p{L}\p{N}]+/u,"").trim()||"Outros";g[nm]=(g[nm]||0)+m.valor;});if(parcelasDividaMes>0)g["Parcelas de dívidas"]=(g["Parcelas de dívidas"]||0)+parcelasDividaMes;
-                return <FluxoSankey entradas={entradas} despesas={saidasTotal} investido={Math.max(0,transferencias)} cats={Object.entries(g)} rotulo={monthLabel(selMes)}/>;})()}
+                return <FluxoSankey entradas={entradas} despesas={saidasTotal} investido={Math.max(0,transferencias)} cats={Object.entries(g)} rotulo={monthLabel(selMes)} objetivos={objetivos}/>;})()}
             </div>
 
             {/* Presente vs Futuro */}
