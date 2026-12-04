@@ -2507,6 +2507,14 @@ function gItemErro(m,nomeArea){
 }
 const IA_KC="velara_claude_key", IA_KG="velara_gemini_key";
 const iaKey=k=>{try{return localStorage.getItem(k)||"";}catch{return "";}};
+const iaClaudeDe=t=>{const m=/sk-ant[A-Za-z0-9_-]{10,}/.exec(String(t||""));return m?m[0]:"";};
+// só Claude: recupera chave da Anthropic que tenha caído no campo errado, limpa a chave e remove resquício do Gemini
+(()=>{try{
+  const g=localStorage.getItem(IA_KG); const c0=localStorage.getItem(IA_KC)||"";
+  let c=iaClaudeDe(c0)||(g?iaClaudeDe(g):"");
+  if(c&&c!==c0)localStorage.setItem(IA_KC,c);
+  if(g!==null)localStorage.removeItem(IA_KG);
+}catch{ /* sem acesso */ }})();
 // ── sincronizar a chave entre aparelhos: só sai do aparelho criptografada com uma frase-senha ──
 const iaB64=u=>btoa(String.fromCharCode(...new Uint8Array(u)));
 const iaUnb64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
@@ -2526,8 +2534,8 @@ async function iaDecifrar(pac,frase){
   return JSON.parse(new TextDecoder().decode(d));
 }
 async function iaChamar(prompt,b64,json,mt){
-  const ck=iaKey(IA_KC), gk=iaKey(IA_KG);
-  if(!ck&&!gk)throw new Error("SEM_CHAVE");
+  const ck=iaKey(IA_KC);
+  if(!ck)throw new Error("SEM_CHAVE");
   if(ck){
     const imgs=!b64?[]:(Array.isArray(b64)?b64:[b64]); const content=imgs.map(d=>({type:"image",source:{type:"base64",media_type:mt||"image/jpeg",data:d}})); content.push({type:"text",text:prompt});
     const resp=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"content-type":"application/json","x-api-key":ck,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},body:JSON.stringify({model:"claude-sonnet-5-5",max_tokens:4096,messages:[{role:"user",content}]})});
@@ -2535,15 +2543,10 @@ async function iaChamar(prompt,b64,json,mt){
     if(data.error)throw new Error(data.error.message||"erro na API");
     return (data.content||[]).filter(c=>c.type==="text").map(c=>c.text).join("");
   }
-  const imgs2=!b64?[]:(Array.isArray(b64)?b64:[b64]); const parts=imgs2.map(d=>({inline_data:{mime_type:mt||"image/jpeg",data:d}})); parts.push({text:prompt});
-  const resp=await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key="+gk,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contents:[{parts}],generationConfig:json?{responseMimeType:"application/json",temperature:0.1}:{temperature:0.3}})});
-  const data=await resp.json();
-  if(data.error)throw new Error(data.error.message||"erro na API");
-  const c=data.candidates&&data.candidates[0]&&data.candidates[0].content&&data.candidates[0].content.parts&&data.candidates[0].content.parts[0];
-  return (c&&c.text)||"";
+  throw new Error("SEM_CHAVE");
 }
 async function gFotoErros(file,lang,areas){
-  if(!iaKey(IA_KC)&&!iaKey(IA_KG))throw new Error("SEM_CHAVE");
+  if(!iaKey(IA_KC))throw new Error("SEM_CHAVE");
   const b=await medPrep(file);
   const b64=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(",")[1]||"");r.onerror=rej;r.readAsDataURL(b);});
   const idioma=lang==="de"?"alemão":"francês";
@@ -2565,8 +2568,8 @@ async function gAnalisarErros(lista,lang,areas,stats){
   return (await iaChamar(prompt,null,false)).trim();
 }
 async function gConversar(hist,lang,areas,erros,stats){
-  const ck=iaKey(IA_KC), gk=iaKey(IA_KG);
-  if(!ck&&!gk)throw new Error("SEM_CHAVE");
+  const ck=iaKey(IA_KC);
+  if(!ck)throw new Error("SEM_CHAVE");
   const idioma=lang==="de"?"alemão":"francês";
   const nome=k=>(areas.find(a=>a[0]===k)||[])[1]||k;
   const linhas=erros.map(m=>nome(m.area)+" | "+m.errada+" => "+m.certa+" | "+(m.dom?"dominado":"em aberto")+(m.fonte?" | "+m.fonte:"")).join("\n")||"(nenhum erro registrado ainda)";
@@ -2578,11 +2581,7 @@ async function gConversar(hist,lang,areas,erros,stats){
     if(data.error)throw new Error(data.error.message||"erro na API");
     return (data.content||[]).filter(c=>c.type==="text").map(c=>c.text).join("").trim();
   }
-  const resp=await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key="+gk,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({systemInstruction:{parts:[{text:system}]},contents:h.map(m=>({role:m.r==="u"?"user":"model",parts:[{text:m.t}]})),generationConfig:{temperature:0.4}})});
-  const data=await resp.json();
-  if(data.error)throw new Error(data.error.message||"erro na API");
-  const c=data.candidates&&data.candidates[0]&&data.candidates[0].content&&data.candidates[0].content.parts&&data.candidates[0].content.parts[0];
-  return ((c&&c.text)||"").trim();
+  throw new Error("SEM_CHAVE");
 }
 const FR_TIPOS=[["artigo_caso","Artigo e caso"],["gramatica","Gramática"],["ortografia","Ortografia"],["coesao","Coesão"],["coerencia","Coerência"],["vocabulario","Vocabulário"]];
 const frTipoNome=t=>(FR_TIPOS.find(x=>x[0]===t)||[0,t])[1];
@@ -4575,7 +4574,7 @@ function IdiomasApp({userId,isMobile,onMenu,onTrocar}){
   };
   // palavra nova entra sozinha numa categoria que a usuária já criou (nunca cria categoria)
   useEffect(()=>{
-    if(catBusy.current||(!iaKey(IA_KC)&&!iaKey(IA_KG)))return;
+    if(catBusy.current||!iaKey(IA_KC))return;
     const hj=today();
     const cand=vocab.filter(v=>v.criada===hj&&v.cat===undefined&&!catDe(v).trim()&&!v.catTent&&v.tipo!=="chunk"&&v.tipo!=="verbo"&&!catTentRef.current.has(v.id));
     if(!cand.length)return;
@@ -4927,7 +4926,7 @@ function IdiomasApp({userId,isMobile,onMenu,onTrocar}){
     setDicaEd(null);
   };
   // ── Frases com correção (memória ativa) ──
-  const iaNomeF=iaKey(IA_KC)?"Claude":(iaKey(IA_KG)?"Gemini":"");
+  const iaNomeF=iaKey(IA_KC)?"Claude":"";
   const iniciarFrases=nMax=>{
     const pr=n=>{const x=sbst[n.k]||{ok:0,er:0};return x.er*2-x.ok*0.6+Math.random()*2.5;};
     const fila=[...poolAll].sort((a,b)=>pr(b)-pr(a)).slice(0,typeof nMax==="number"?nMax:6);
@@ -5004,10 +5003,10 @@ function IdiomasApp({userId,isMobile,onMenu,onTrocar}){
     setMeus([...novos,...meus]); setEf({...ef,txt:""});
     setEfMsg(novos.length+(novos.length>1?" erros registrados":" erro registrado")+(ign?" · "+ign+" linha"+(ign>1?"s":"")+" ignorada"+(ign>1?"s":""):"")+".");
   };
-  const iaNome=iaKey(IA_KC)?"Claude":(iaKey(IA_KG)?"Gemini":"");
+  const iaNome=iaKey(IA_KC)?"Claude":"";
   const salvarChave=()=>{
-    const v=gk.trim(); if(v.length<10)return;
-    try{localStorage.setItem(v.startsWith("sk-ant")?IA_KC:IA_KG,v);}catch{}
+    const v=iaClaudeDe(gk); if(!v){setFoto({load:false,msg:"Essa não parece uma chave da Anthropic. Ela começa com sk-ant.",res:null,analise:""});return;}
+    try{localStorage.setItem(IA_KC,v);}catch{}
     setGk(""); setFoto({load:false,msg:"",res:null,analise:""}); setKT(x=>x+1);
   };
   const analisarTudo=async()=>{
@@ -7450,18 +7449,14 @@ function IdiomasApp({userId,isMobile,onMenu,onTrocar}){
             <div style={{fontSize:13.5,lineHeight:1.6,opacity:.8,maxWidth:600,marginBottom:12}}>Uma linha por erro: <b>frase errada =&gt; frase correta</b>. O app troca só o trecho errado por uma lacuna e devolve a frase no treino, até você acertar sem ajuda.</div>
             <div style={{marginBottom:16,padding:"14px 16px",borderRadius:16,background:"rgba(var(--idi-rgb),.05)"}}>
               <div style={{...lab,marginBottom:8}}>Ou mande a foto</div>
-              <div style={{fontSize:13,lineHeight:1.55,opacity:.8,marginBottom:10}}>Foto do exercício já corrigido: o app lê os erros, sugere o assunto de cada um e você confere antes de salvar. A imagem vai {iaNome==="Claude"?"à Anthropic (Claude)":"ao Google (Gemini)"} só para essa leitura.</div>
+              <div style={{fontSize:13,lineHeight:1.55,opacity:.8,marginBottom:10}}>Foto do exercício já corrigido: o app lê os erros, sugere o assunto de cada um e você confere antes de salvar. A imagem vai à Anthropic (Claude) só para essa leitura.</div>
               {!iaNome?(<div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
-                <input style={{...inp,flex:1,minWidth:180}} value={gk} onChange={e=>setGk(e.target.value)} placeholder="Chave da Anthropic (sk-ant…) ou Gemini (AIza…)"/>
+                <input style={{...inp,flex:1,minWidth:180}} value={gk} onChange={e=>setGk(e.target.value)} placeholder="Chave da Anthropic (sk-ant…)"/>
                 <button style={{...btnP,opacity:gk.trim().length>=10?1:.4}} disabled={gk.trim().length<10} onClick={salvarChave}>Salvar chave</button>
               </div>):(<div style={{display:"flex",gap:12,flexWrap:"wrap",alignItems:"center"}}>
                 <label style={{...btnS,display:"inline-block",cursor:foto.load?"default":"pointer",opacity:foto.load?.5:1}}>{foto.load?"Lendo a foto…":"Enviar foto do exercício"}<input type="file" accept="image/*" disabled={foto.load} style={{display:"none"}} onChange={enviarFoto}/></label>
                 <span style={{...lab,fontSize:9.5}}>Leitura por {iaNome}</span>
               </div>)}
-              {iaNome==="Gemini"&&<div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:10}}>
-                <input style={{...inp,flex:1,minWidth:180}} value={gk} onChange={e=>setGk(e.target.value)} placeholder="Para usar o Claude: chave da Anthropic (sk-ant…)"/>
-                <button style={{...btnS,opacity:gk.trim().startsWith("sk-ant")?1:.4}} disabled={!gk.trim().startsWith("sk-ant")} onClick={salvarChave}>Usar Claude</button>
-              </div>}
               {iaNome==="Claude"&&<div style={{marginTop:10}}><button onClick={()=>{try{localStorage.removeItem(IA_KC);}catch{}setKT(x=>x+1);}} style={{background:"none",border:"none",cursor:"pointer",fontSize:12,textDecoration:"underline",textUnderlineOffset:3,color:"rgba(var(--idi-rgb),.55)",padding:0}}>remover a chave da Anthropic deste aparelho</button></div>}
               {foto.msg&&<div style={{marginTop:10,fontSize:13,color:IDI_RED}}>{foto.msg}</div>}
               {foto.analise&&<div style={{marginTop:14,padding:"12px 14px",borderRadius:14,background:"rgba(var(--idi-rgb),.07)",fontSize:13.5,lineHeight:1.6,whiteSpace:"pre-wrap"}}><div style={{...lab,marginBottom:6}}>Análise desta página</div>{foto.analise}</div>}
@@ -9529,7 +9524,7 @@ function ImportacaoModal({open, onClose, onImport, cats, movsHistorico}) {
                 <div style={{fontSize:13,color:"#5A4A3A",fontFamily:"'DM Sans',sans-serif",lineHeight:1.5}}>
                   Tire um <strong>print do app</strong> do C6 ou Itaú. O Claude AI extrai todas as transações automaticamente.
                 </div>
-                {!iaKey(IA_KC)&&!iaKey(IA_KG)&&(
+                {!iaKey(IA_KC)&&(
                   <div style={{background:"rgba(212,168,67,0.15)",border:"1px solid rgba(212,168,67,0.4)",borderRadius:12,padding:"12px 14px",fontSize:12,color:"#5A4A3A",fontFamily:"'DM Sans',sans-serif",lineHeight:1.5}}>
                     <strong style={{color:"#8B6000"}}>Falta a chave de IA.</strong> Cole uma vez em <strong>Menu › Chave de IA</strong>; ela vale para o app todo.
                   </div>
@@ -10691,12 +10686,12 @@ function FluxoSankey({entradas,despesas,investido,cats,rotulo}){
   if(T<=0)return <div style={{textAlign:"center",padding:"22px 8px",fontSize:13,color:"rgba(26,18,9,.55)"}}>Sem lançamentos neste mês ainda.</div>;
   const sobra=Math.max(0,e-d-iv), falta=Math.max(0,d+iv-e);
   const lista=(cats||[]).filter(c=>c[1]>0).sort((a,b)=>b[1]-a[1]);
-  const topo=lista.slice(0,6), resto=lista.slice(6).reduce((s,c)=>s+c[1],0);
+  const topo=lista.slice(0,5), resto=lista.slice(5).reduce((s,c)=>s+c[1],0);
   const dir=[...topo]; if(resto>0)dir.push(["Despesas menores",resto]);
   const somaDir=dir.reduce((s,c)=>s+c[1],0); if(d-somaDir>0.5)dir.push(["Outras",d-somaDir]);
   const esq=[{n:"Renda",v:e,c:"#9AAE85"}]; if(falta>0)esq.push({n:"Saldo anterior",v:falta,c:"#B9A98F"});
   const meio=[]; if(d>0)meio.push({n:"Despesas",v:d,c:"#8A5A44"}); if(iv>0)meio.push({n:"Investido",v:iv,c:"#B8944F"}); if(sobra>0)meio.push({n:"Sobra",v:sobra,c:"#8E9A8C"});
-  const W=400,H=430,top0=14,gap=7,bw=9,x0=2,x1=188,x2=W-bw-2;
+  const W=340,H=236,top0=8,gap=5,bw=8,x0=2,x1=158,x2=W-bw-2;
   const ng=Math.max(esq.length,meio.length,dir.length)-1;
   const k=(H-top0*2-ng*gap)/T;
   const lay=(nodes,x,kk=k)=>{let y=top0+((H-top0*2-(nodes.length-1)*gap-nodes.reduce((s,n)=>s+n.v*kk,0))/2);return nodes.map(n=>{const h=Math.max(n.v*kk,2);const r={...n,x,y,h};y+=h+gap;return r;});};
@@ -10713,19 +10708,19 @@ function FluxoSankey({entradas,despesas,investido,cats,rotulo}){
   const md=M.find(m=>m.n==="Despesas"); let yy=md?md.y:0;
   if(md)R2.forEach(r=>{links.push(ribbon(md,yy,r,r.y,r.v*k,r.c,"b"+r.n,r.h)); yy+=r.v*k;});
   // rótulos da direita sem sobreposição
-  const ly=[]; R2.forEach((r,i)=>{let y=r.y+r.h/2; if(i>0)y=Math.max(y,ly[i-1]+27); ly.push(y);});
-  for(let i=ly.length-1;i>=0;i--){const lim=i===ly.length-1?H-12:ly[i+1]-27; if(ly[i]>lim)ly[i]=lim;}
+  const ly=[]; R2.forEach((r,i)=>{let y=r.y+r.h/2; if(i>0)y=Math.max(y,ly[i-1]+23); ly.push(y);});
+  for(let i=ly.length-1;i>=0;i--){const lim=i===ly.length-1?H-10:ly[i+1]-23; if(ly[i]>lim)ly[i]=lim;}
   const pct=v=>Math.round(v/T*100)+"%";
   const halo={paintOrder:"stroke",stroke:"#FFFCF4",strokeWidth:3,strokeLinejoin:"round"};
-  const tn={fontSize:11.5,fontWeight:600,fill:"#1A1209",fontFamily:"'DM Sans',sans-serif",...halo};
-  const tv={fontSize:10,fill:"rgba(26,18,9,.65)",fontFamily:"'DM Sans',sans-serif",...halo};
+  const tn={fontSize:10,fontWeight:600,fill:"#1A1209",fontFamily:"'DM Sans',sans-serif",...halo};
+  const tv={fontSize:8.8,fill:"rgba(26,18,9,.65)",fontFamily:"'DM Sans',sans-serif",...halo};
   return <div>
     <div style={{display:"flex",justifyContent:"space-between",fontSize:10,color:"rgba(26,18,9,.5)",fontFamily:"'DM Mono',ui-monospace,monospace",marginBottom:4}}><span>Fluxo de {rotulo}</span><span>escala ampliada</span></div>
-    <svg viewBox={`0 0 ${W} ${H}`} style={{width:"100%",height:"auto",display:"block"}} role="img" aria-label={"Fluxo da renda em "+rotulo}>
+    <svg viewBox={`0 0 ${W} ${H}`} style={{width:"100%",maxWidth:520,height:"auto",display:"block",margin:"0 auto"}} role="img" aria-label={"Fluxo da renda em "+rotulo}>
       {links}
-      {L.map(n=><g key={n.n}><rect x={n.x} y={n.y} width={bw} height={n.h} fill={n.c} rx="1.5"/><text x={n.x+bw+6} y={n.y+n.h/2-1} style={tn}>{n.n}</text><text x={n.x+bw+6} y={n.y+n.h/2+12} style={tv}>{R(n.v)}{n.n==="Renda"?" · "+pct(n.v):""}</text></g>)}
-      {M.map(n=><g key={n.n}><rect x={n.x} y={n.y} width={bw} height={n.h} fill={n.c} rx="1.5"/><text x={n.x-6} y={n.y+n.h/2-1} textAnchor="end" style={tn}>{n.n}</text><text x={n.x-6} y={n.y+n.h/2+12} textAnchor="end" style={tv}>{R(n.v)} · {pct(n.v)}</text></g>)}
-      {R2.map((n,i)=><g key={n.n}><rect x={n.x} y={n.y} width={bw} height={n.h} fill={n.c} rx="1.5"/><text x={n.x-6} y={ly[i]-1} textAnchor="end" style={tn}>{n.n.length>26?n.n.slice(0,25)+"…":n.n}</text><text x={n.x-6} y={ly[i]+12} textAnchor="end" style={tv}>{R(n.v)} · {pct(n.v)}</text></g>)}
+      {L.map(n=><g key={n.n}><rect x={n.x} y={n.y} width={bw} height={n.h} fill={n.c} rx="1.5"/><text x={n.x+bw+6} y={n.y+n.h/2-1} style={tn}>{n.n}</text><text x={n.x+bw+6} y={n.y+n.h/2+10.5} style={tv}>{R(n.v)}{n.n==="Renda"?" · "+pct(n.v):""}</text></g>)}
+      {M.map(n=><g key={n.n}><rect x={n.x} y={n.y} width={bw} height={n.h} fill={n.c} rx="1.5"/><text x={n.x-6} y={n.y+n.h/2-1} textAnchor="end" style={tn}>{n.n}</text><text x={n.x-6} y={n.y+n.h/2+10.5} textAnchor="end" style={tv}>{R(n.v)} · {pct(n.v)}</text></g>)}
+      {R2.map((n,i)=><g key={n.n}><rect x={n.x} y={n.y} width={bw} height={n.h} fill={n.c} rx="1.5"/><text x={n.x-6} y={ly[i]-1} textAnchor="end" style={tn}>{n.n.length>20?n.n.slice(0,19)+"…":n.n}</text><text x={n.x-6} y={ly[i]+10.5} textAnchor="end" style={tv}>{R(n.v)} · {pct(n.v)}</text></g>)}
     </svg>
     <div style={{fontSize:12,color:"rgba(26,18,9,.65)",marginTop:6,lineHeight:1.5}}>{e>0?(falta>0?"Neste mês saiu "+R(falta)+" além da renda (veio do saldo anterior).":"Você guardou "+Math.round((sobra+iv)/e*100)+"% da renda"+(iv>0?" ("+R(iv)+" investidos"+(sobra>0?" e "+R(sobra)+" de sobra":"")+")":"")+"."):"Sem renda lançada neste mês."}</div>
   </div>;
@@ -10800,11 +10795,11 @@ function AppMain({user, onLogout}) {
   const [nuvem,setNuvem]=useState(undefined); const [frase,setFrase]=useState(""); const [syncMsg,setSyncMsg]=useState(""); const [syncBusy,setSyncBusy]=useState(false);
   useEffect(()=>{let vivo=true; supaGet("velara_chavecrypt",userId).then(r=>{if(vivo)setNuvem(r&&r.d?r:null);}); return ()=>{vivo=false;};},[userId,chaveT]);
   const enviarNuvem=async()=>{
-    const c=iaKey(IA_KC), g=iaKey(IA_KG);
-    if((!c&&!g)||frase.trim().length<8){setSyncMsg("Use uma frase-senha com pelo menos 8 caracteres.");return;}
+    const c=iaKey(IA_KC);
+    if(!c||frase.trim().length<8){setSyncMsg("Use uma frase-senha com pelo menos 8 caracteres.");return;}
     setSyncBusy(true); setSyncMsg("");
     try{
-      const pac=await iaCifrar({c,g},frase.trim());
+      const pac=await iaCifrar({c},frase.trim());
       await supaSet("velara_chavecrypt",pac,userId);
       const volta=await supaGet("velara_chavecrypt",userId);
       if(volta&&volta.d){setNuvem(volta);setFrase("");setSyncMsg("Pronto: a chave está na sua conta, criptografada.");}
@@ -10816,13 +10811,13 @@ function AppMain({user, onLogout}) {
     if(!nuvem)return; setSyncBusy(true); setSyncMsg("");
     try{
       const o=await iaDecifrar(nuvem,frase.trim());
-      try{if(o.c)localStorage.setItem(IA_KC,o.c);if(o.g)localStorage.setItem(IA_KG,o.g);}catch{ /* sem acesso */ }
+      try{const cc=iaClaudeDe(o.c)||iaClaudeDe(o.g);if(cc)localStorage.setItem(IA_KC,cc);}catch{ /* sem acesso */ }
       setFrase(""); setChaveT(x=>x+1); setSyncMsg("Chave liberada neste aparelho.");
     }catch{setSyncMsg("Frase-senha incorreta.");}
     setSyncBusy(false);
   };
   const apagarNuvem=async()=>{await supaSet("velara_chavecrypt",null,userId); setNuvem(null); setSyncMsg("Removida da sua conta.");};
-  const salvarChaveGlobal=()=>{const v=chaveIn.trim(); if(v.length<10)return; try{localStorage.setItem(v.startsWith("sk-ant")?IA_KC:IA_KG,v);}catch{ /* sem acesso */ } setChaveIn(""); setChaveT(x=>x+1);};
+  const salvarChaveGlobal=()=>{const v=iaClaudeDe(chaveIn); if(!v){setSyncMsg("Essa não parece uma chave da Anthropic. Ela começa com sk-ant.");return;} setSyncMsg(""); try{localStorage.setItem(IA_KC,v);}catch{ /* sem acesso */ } setChaveIn(""); setChaveT(x=>x+1);};
   const tirarChave=k=>{try{localStorage.removeItem(k);}catch{ /* sem acesso */ } setChaveT(x=>x+1);};
   const [larguraTela,setLarguraTela]=useState(typeof window!=="undefined"?window.innerWidth:1024);
   useEffect(()=>{
@@ -11879,16 +11874,16 @@ function AppMain({user, onLogout}) {
         </div>
         <div key={chaveT} style={{padding:"12px 16px",borderTop:"1px solid rgba(255,255,255,0.1)"}}>
           <div style={{fontSize:10,fontWeight:500,letterSpacing:".07em",textTransform:"uppercase",color:"rgba(255,255,255,0.4)",fontFamily:"'DM Mono',ui-monospace,monospace",marginBottom:7}}>Chave de IA</div>
-          {[[IA_KC,"Claude"],[IA_KG,"Gemini"]].filter(([k])=>iaKey(k)).map(([k,n])=>(
+          {[[IA_KC,"Claude"]].filter(([k])=>iaKey(k)).map(([k,n])=>(
             <div key={k} style={{display:"flex",justifyContent:"space-between",alignItems:"center",fontSize:12,color:"#fff",marginBottom:6}}><span>✓ {n} neste aparelho</span><button onClick={()=>tirarChave(k)} style={{background:"none",border:"none",color:"rgba(255,255,255,.6)",fontSize:11,textDecoration:"underline",cursor:"pointer",fontFamily:"inherit"}}>remover</button></div>
           ))}
           <div style={{display:"flex",gap:6}}>
-            <input type="password" autoComplete="off" autoCapitalize="off" spellCheck={false} placeholder={iaKey(IA_KC)||iaKey(IA_KG)?"trocar ou somar chave":"sk-ant… ou AIza…"} value={chaveIn} onChange={e=>setChaveIn(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")salvarChaveGlobal();}} style={{flex:1,minWidth:0,background:"rgba(255,255,255,0.1)",border:"1px solid rgba(255,255,255,0.2)",borderRadius:8,padding:"8px 10px",fontSize:16,color:"#fff",outline:"none",fontFamily:"inherit"}}/>
+            <input type="password" autoComplete="off" autoCapitalize="off" spellCheck={false} placeholder={iaKey(IA_KC)?"trocar a chave":"sk-ant…"} value={chaveIn} onChange={e=>setChaveIn(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")salvarChaveGlobal();}} style={{flex:1,minWidth:0,background:"rgba(255,255,255,0.1)",border:"1px solid rgba(255,255,255,0.2)",borderRadius:8,padding:"8px 10px",fontSize:16,color:"#fff",outline:"none",fontFamily:"inherit"}}/>
             <button onClick={salvarChaveGlobal} style={{background:"rgba(232,32,95,0.5)",border:"1px solid #B91D55",borderRadius:8,padding:"8px 12px",fontSize:12,fontWeight:700,color:"#fff",cursor:"pointer",fontFamily:"inherit"}}>Salvar</button>
           </div>
           <div style={{fontSize:10.5,lineHeight:1.5,color:"rgba(255,255,255,.45)",marginTop:6}}>Uma vez só vale para Idiomas, Clínica e Finanças.</div>
           {nuvem!==undefined&&(()=>{
-            const tem=!!(iaKey(IA_KC)||iaKey(IA_KG));
+            const tem=!!iaKey(IA_KC);
             const bx={background:"rgba(255,255,255,0.1)",border:"1px solid rgba(255,255,255,0.2)",borderRadius:8,padding:"8px 10px",fontSize:16,color:"#fff",outline:"none",fontFamily:"inherit",flex:1,minWidth:0};
             const bt={background:"rgba(232,32,95,0.5)",border:"1px solid #B91D55",borderRadius:8,padding:"8px 12px",fontSize:12,fontWeight:700,color:"#fff",cursor:"pointer",fontFamily:"inherit",opacity:syncBusy?.5:1};
             const tx={fontSize:10.5,lineHeight:1.5,color:"rgba(255,255,255,.6)",marginBottom:6};
