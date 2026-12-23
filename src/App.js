@@ -10387,6 +10387,204 @@ async function desBuscarPrecos(nome){
   let arr=[]; try{arr=JSON.parse(i0>=0&&i1>i0?txt.slice(i0,i1+1):"[]");}catch{throw new Error("resposta ilegível");}
   return (Array.isArray(arr)?arr:[]).map(x=>({loja:String((x&&x.loja)||"").trim().slice(0,40),preco:Number(x&&x.preco),url:/^https?:\/\//.test(String((x&&x.url)||""))?String(x.url):"",obs:String((x&&x.obs)||"").trim().slice(0,80)})).filter(x=>x.loja&&isFinite(x.preco)&&x.preco>0).slice(0,8);
 }
+// ── Preços: histórico de preços ao longo da vida (onde e quando saiu mais barato) ──
+const PRC_UN={un:{cl:"un",f:1},kg:{cl:"massa",f:1000},g:{cl:"massa",f:1},L:{cl:"vol",f:1000},ml:{cl:"vol",f:1}};
+function prcEnr(e){
+  const u=PRC_UN[e.un]||PRC_UN.un; const q=+e.qtd>0?+e.qtd:1; const bq=q*u.f; const pb=bq>0?(+e.preco||0)/bq:0;
+  return {...e,cl:u.cl,bq,pb,rot:u.cl==="un"?"un":(u.cl==="massa"?"kg":"L"),fat:u.cl==="un"?1:1000};
+}
+const PRC_M=["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];
+const PRC_MN=["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
+const prcMes=d=>{if(!d)return "—"; const p=d.split("-"); return PRC_M[+p[1]-1]+"/"+p[0].slice(2);};
+function prcAgrupar(regs){
+  const g={};
+  regs.forEach(r=>{const k=normTxt(r.item).trim(); if(!k)return; (g[k]=g[k]||[]).push(prcEnr(r));});
+  return Object.entries(g).map(([k,arr])=>{
+    arr.sort((a,b)=>(a.data||"").localeCompare(b.data||""));
+    const cont={}; arr.forEach(r=>{cont[r.cl]=(cont[r.cl]||0)+1;});
+    let dom=arr[arr.length-1].cl; Object.keys(cont).forEach(c=>{if(cont[c]>cont[dom])dom=c;});
+    const v=arr.filter(r=>r.cl===dom&&r.pb>0);
+    const base={k,nome:arr[arr.length-1].item,arr,v,dom,eco:0,acima:0,locais:[],meses:[]};
+    if(!v.length)return base;
+    const min=v.reduce((a,r)=>(r.pb<a.pb||(r.pb===a.pb&&(r.data||"")>(a.data||"")))?r:a,v[0]);
+    const last=v[v.length-1], max=v.reduce((a,r)=>r.pb>a.pb?r:a,v[0]);
+    const avg=v.reduce((q,r)=>q+r.pb,0)/v.length;
+    const eco=v.reduce((q,r)=>q+Math.max(0,r.preco-min.pb*r.bq),0);
+    const L={}; v.forEach(r=>{const lk=normTxt(r.local||"").trim()||"—"; const o=L[lk]||(L[lk]={nome:(r.local||"").trim()||"Sem local",s:0,n:0}); o.s+=r.pb; o.n++;});
+    const locais=Object.values(L).map(o=>({...o,avg:o.s/o.n})).sort((a,b)=>a.avg-b.avg);
+    const M={}; v.forEach(r=>{const m=+((r.data||"").slice(5,7))-1; if(m>=0)(M[m]=M[m]||[]).push(r.pb);});
+    const meses=Object.entries(M).map(([m,a])=>({m:+m,avg:a.reduce((q,x)=>q+x,0)/a.length,n:a.length})).sort((a,b)=>a.avg-b.avg);
+    return {...base,min,last,max,avg,eco,acima:min.pb>0?(last.pb-min.pb)/min.pb:0,locais,meses,rot:v[0].rot,fat:v[0].fat};
+  });
+}
+function PrecoLinha({v,fat}){
+  const W=320,H=120,pl=8,pr=8,pt=18,pb=18;
+  const ts=v.map(r=>new Date((r.data||"2000-01-01")+"T12:00:00").getTime());
+  const t0=Math.min(...ts), t1=Math.max(...ts), ps=v.map(r=>r.pb*fat);
+  const lo=Math.min(...ps), hi=Math.max(...ps), pad=(hi-lo)*0.15||hi*0.1||1;
+  const X=i=>t1===t0?(pl+(W-pl-pr)*(v.length===1?.5:i/(v.length-1))):pl+(W-pl-pr)*(ts[i]-t0)/(t1-t0);
+  const Y=p=>pt+(H-pt-pb)*(1-(p-(lo-pad))/((hi+pad)-(lo-pad)));
+  const iMin=ps.indexOf(lo);
+  return <svg viewBox={`0 0 ${W} ${H}`} style={{width:"100%",height:"auto",display:"block"}} role="img" aria-label="Preço ao longo do tempo">
+    <line x1={pl} x2={W-pr} y1={Y(lo)} y2={Y(lo)} stroke="rgba(63,107,48,.35)" strokeDasharray="3 3"/>
+    <polyline points={v.map((r,i)=>X(i)+","+Y(ps[i])).join(" ")} fill="none" stroke="#8A5A44" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round"/>
+    {v.map((r,i)=><circle key={r.id||i} cx={X(i)} cy={Y(ps[i])} r={i===iMin?5:3.2} fill={i===iMin?"#3F6B30":"#8A5A44"} stroke="#FFFCF4" strokeWidth="2"/>)}
+    <text x={Math.min(Math.max(X(iMin),30),W-30)} y={Math.max(Y(lo)+14,12)} textAnchor="middle" style={{fontSize:10,fontWeight:600}}>{R(lo)}</text>
+    <text x={pl} y={H-3} style={{fontSize:9}}>{prcMes(v[0].data)}</text>
+    {v.length>1&&<text x={W-pr} y={H-3} textAnchor="end" style={{fontSize:9}}>{prcMes(v[v.length-1].data)}</text>}
+  </svg>;
+}
+function PrecosTab({userId}){
+  const [regs,setRegs]=useLS("v5_fin_precos",[],userId);
+  const rg=useRef(regs); rg.current=regs;
+  const vazio=()=>({item:"",preco:"",qtd:"",un:"un",local:"",data:today()});
+  const [f,setF]=useState(vazio()); const [edId,setEdId]=useState(null);
+  const [aberto,setAberto]=useState(null); const [q,setQ]=useState(""); const [ord,setOrd]=useState("eco");
+  const [nota,setNota]=useState(null); const [busy,setBusy]=useState(false); const [erro,setErro]=useState(""); const [txt,setTxt]=useState(""); const [verTxt,setVerTxt]=useState(false);
+  const fileRef=useRef(null);
+  const inp={background:"#fff",border:"1px solid rgba(26,18,9,.16)",borderRadius:10,padding:"9px 11px",fontSize:14,fontFamily:"'DM Sans',sans-serif",color:"#1A1209",width:"100%",minWidth:0,outline:"none"};
+  const lab={fontSize:10,letterSpacing:".08em",textTransform:"uppercase",fontFamily:"'DM Mono',ui-monospace,monospace",color:"rgba(26,18,9,.55)"};
+  const btn=(bg,cor)=>({background:bg,border:"none",borderRadius:10,padding:"10px 14px",fontSize:13,fontWeight:700,color:cor||"#fff",cursor:"pointer",fontFamily:"inherit"});
+  const grupos=useMemo(()=>prcAgrupar(regs),[regs]);
+  const nomes=useMemo(()=>[...new Set(regs.map(r=>r.item))].sort(),[regs]);
+  const locaisAll=useMemo(()=>[...new Set(regs.map(r=>(r.local||"").trim()).filter(Boolean))].sort(),[regs]);
+  const salvar=()=>{
+    const preco=numBR(f.preco||"0"); const item=f.item.trim(); if(!item||!(preco>0))return;
+    const qtd=f.qtd?numBR(f.qtd):0;
+    const r={id:edId||uid(),item,preco,qtd:qtd>0?qtd:1,un:f.un,local:f.local.trim(),data:f.data||today()};
+    setRegs(edId?rg.current.map(x=>x.id===edId?r:x):[...rg.current,r]);
+    setEdId(null); setF({...vazio(),local:r.local,data:r.data});
+  };
+  const editar=r=>{setEdId(r.id); setF({item:r.item,preco:String(r.preco).replace(".",","),qtd:(r.qtd&&r.qtd!==1)||r.un!=="un"?String(r.qtd||1).replace(".",","):"",un:r.un||"un",local:r.local||"",data:r.data||today()}); if(window.scrollTo)window.scrollTo({top:0,behavior:"smooth"});};
+  const lerNota=async(files,texto)=>{
+    setBusy(true); setErro("");
+    try{
+      const imgs=[]; for(const fl of Array.from(files||[]).slice(0,4))imgs.push(await gArqB64(fl));
+      if(!imgs.length&&!(texto||"").trim())throw new Error("Envie a foto da nota ou cole o texto.");
+      const prompt="Leia esta nota fiscal, cupom ou lista de compras"+(imgs.length?" (imagens anexas)":"")+(texto?" e o texto abaixo":"")+". Extraia cada produto comprado. Responda SOMENTE JSON no formato {\"local\":\"nome do estabelecimento ou vazio\",\"data\":\"YYYY-MM-DD ou vazio\",\"itens\":[{\"item\":\"nome curto do produto\",\"preco\":valor TOTAL pago na linha em reais (número),\"qtd\":número ou null,\"un\":\"un|kg|g|L|ml\"}]}. Regras: ignore descontos, troco, subtotais, impostos e forma de pagamento. Tire códigos e abreviações da nota e escreva o nome do produto de forma simples e padronizada, para dar para comparar compras futuras (exemplo: a linha ARROZ TIO J 5KG vira item \"Arroz\", qtd 5, un \"kg\"). Se a linha traz o peso ou volume da embalagem, coloque em qtd e un; produto vendido por peso usa o peso da linha; se não souber, qtd 1 e un \"un\"."+(texto?"\n\nTEXTO:\n"+texto:"");
+      const obj=iaJson(await iaChamar(prompt,imgs.length?imgs:null,true));
+      const arr=(Array.isArray(obj)?obj:(obj.itens||[])).filter(x=>x&&typeof x.item==="string"&&x.item.trim()&&+x.preco>0);
+      if(!arr.length)throw new Error("Não consegui ler itens nessa nota. Tente uma foto mais nítida ou adicione à mão.");
+      setNota({local:((Array.isArray(obj)?"":obj.local)||"").trim(),data:/^\d{4}-\d{2}-\d{2}$/.test((Array.isArray(obj)?"":obj.data)||"")?obj.data:today(),rows:arr.slice(0,80).map(x=>({id:uid(),sel:true,item:x.item.trim(),preco:String(+x.preco).replace(".",","),qtd:+x.qtd>0?String(+x.qtd).replace(".",","):"",un:PRC_UN[x.un]?x.un:"un"}))});
+      setTxt(""); setVerTxt(false);
+    }catch(e){setErro(errAmigavel(e));}
+    setBusy(false);
+  };
+  const addNota=()=>{
+    const novos=nota.rows.filter(r=>r.sel&&r.item.trim()&&numBR(r.preco||"0")>0).map(r=>({id:uid(),item:r.item.trim(),preco:numBR(r.preco),qtd:r.qtd?(numBR(r.qtd)||1):1,un:r.un,local:nota.local.trim(),data:nota.data||today()}));
+    if(!novos.length)return; setRegs([...rg.current,...novos]); setNota(null);
+  };
+  const setRow=(id,p)=>setNota({...nota,rows:nota.rows.map(r=>r.id===id?{...r,...p}:r)});
+  const comStats=grupos.filter(g=>g.v.length>0);
+  const ecoTotal=comStats.reduce((a,g)=>a+g.eco,0);
+  const vit={}; comStats.forEach(g=>{if(g.locais.length>=2&&g.locais[0].nome!=="Sem local")vit[g.locais[0].nome]=(vit[g.locais[0].nome]||0)+1;});
+  const lojas=Object.entries(vit).sort((a,b)=>b[1]-a[1]).slice(0,3);
+  const lista=grupos.filter(g=>!q.trim()||normTxt(g.nome).includes(normTxt(q))).sort((a,b)=>ord==="az"?a.nome.localeCompare(b.nome):ord==="rec"?((b.arr[b.arr.length-1].data||"").localeCompare(a.arr[a.arr.length-1].data||"")):(b.eco-a.eco));
+  const pp=(g,pb)=>R(pb*g.fat)+"/"+g.rot;
+  const detalhe=g=>{
+    const m0=g.meses.length>=3?g.meses[0]:null; const primeiro=g.v[0];
+    const tend=g.v.length>=2&&(new Date(g.last.data)-new Date(primeiro.data))>=30*86400000?((g.last.pb-primeiro.pb)/primeiro.pb):null;
+    return <div style={{marginTop:12,paddingTop:12,borderTop:"1px solid rgba(26,18,9,.08)"}}>
+      <PrecoLinha v={g.v} fat={g.fat}/>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:8,margin:"10px 0"}}>
+        {[["Menor",pp(g,g.min.pb)],["Média",pp(g,g.avg)],["Maior",pp(g,g.max.pb)]].map(x=><div key={x[0]} style={{background:"rgba(26,18,9,.04)",borderRadius:10,padding:"8px 10px"}}><div style={lab}>{x[0]}</div><div className="num" style={{fontSize:13.5,fontWeight:700,marginTop:2}}>{x[1]}</div></div>)}
+      </div>
+      {g.locais.length>0&&<div style={{marginBottom:10}}><div style={{...lab,marginBottom:4}}>Onde comprar</div>
+        {g.locais.slice(0,4).map((l,i)=><div key={l.nome} style={{display:"flex",justifyContent:"space-between",gap:8,fontSize:13,padding:"4px 0"}}><span>{i===0&&g.locais.length>1?"★ ":""}{l.nome}<span style={{color:"rgba(26,18,9,.5)",fontSize:11}}> · {l.n} compra{l.n>1?"s":""}</span></span><span className="num" style={{fontWeight:600}}>{pp(g,l.avg)}{i>0?<span style={{fontSize:11,color:"rgba(26,18,9,.5)",fontWeight:400}}> +{Math.round((l.avg/g.locais[0].avg-1)*100)}%</span>:""}</span></div>)}</div>}
+      <div style={{fontSize:12.5,color:"rgba(26,18,9,.75)",lineHeight:1.55,marginBottom:10}}>
+        {m0?<div>Costuma sair mais barato em <b>{PRC_MN[m0.m]}</b> ({pp(g,m0.avg)} em média).</div>:<div style={{color:"rgba(26,18,9,.5)"}}>Para saber a melhor época, registre compras em pelo menos 3 meses diferentes.</div>}
+        {tend!==null&&<div>Desde {prcMes(primeiro.data)} o preço {tend>=0?"subiu":"caiu"} <b>{Math.abs(Math.round(tend*100))}%</b>.</div>}
+        {g.eco>0.5&&<div>Se tivesse sempre pago o menor preço, teria economizado <b>{R(g.eco)}</b>.</div>}
+      </div>
+      <div style={{...lab,marginBottom:4}}>Compras</div>
+      {[...g.arr].reverse().map(r=><div key={r.id} style={{display:"flex",alignItems:"center",gap:8,padding:"6px 0",borderTop:"1px solid rgba(26,18,9,.06)",fontSize:12.5}}>
+        <span style={{flex:1,minWidth:0}}><b style={{fontWeight:600}}>{fdFull(r.data)}</b> · {r.local||"sem local"}<span style={{display:"block",fontSize:11,color:"rgba(26,18,9,.5)"}}>{R(r.preco)} · {r.qtd||1} {r.un||"un"}{r.cl===g.dom?" · "+pp(g,r.pb):" · unidade diferente"}{g.min.id===r.id&&g.v.length>1?" · menor preço":""}</span></span>
+        <button onClick={()=>editar(r)} aria-label="Editar compra" style={{background:"none",border:"none",cursor:"pointer",color:"rgba(26,18,9,.45)",padding:4}}><Pencil size={13} strokeWidth={2.2}/></button>
+        <button onClick={()=>setRegs(rg.current.filter(x=>x.id!==r.id))} aria-label="Excluir compra" style={{background:"none",border:"none",cursor:"pointer",color:"rgba(26,18,9,.4)",padding:4}}><Trash2 size={13} strokeWidth={2.2}/></button>
+      </div>)}
+    </div>;
+  };
+  const card=g=>{
+    const ab=aberto===g.k; const ok=g.v.length>0; const bom=ok&&g.acima<=0.02;
+    return <div key={g.k} className="card" style={{marginBottom:10,borderLeft:"3px solid "+(!ok?"rgba(26,18,9,.2)":bom?C.green:C.gold)}}>
+      <div onClick={()=>setAberto(ab?null:g.k)} style={{cursor:"pointer"}}>
+        <div style={{display:"flex",justifyContent:"space-between",gap:10,alignItems:"baseline"}}>
+          <div style={{fontSize:15,fontWeight:700,fontFamily:"'DM Sans',sans-serif",minWidth:0,wordBreak:"break-word"}}>{g.nome}</div>
+          {ok&&<div className="num" style={{fontSize:15,fontWeight:700,whiteSpace:"nowrap"}}>{pp(g,g.last.pb)}</div>}
+        </div>
+        {ok?<div style={{display:"flex",justifyContent:"space-between",gap:8,alignItems:"center",marginTop:4,flexWrap:"wrap"}}>
+          <div style={{fontSize:12,color:"rgba(26,18,9,.65)"}}>Melhor: <b>{pp(g,g.min.pb)}</b>{g.min.local?" · "+g.min.local:""} · {prcMes(g.min.data)}</div>
+          <span style={{fontSize:11,fontWeight:700,borderRadius:99,padding:"3px 9px",background:bom?"rgba(111,149,96,.2)":"rgba(184,148,79,.22)",color:bom?"#3F6B30":"#7A5A1E"}}>{g.v.length<2?"1 compra":bom?"No melhor preço ✓":"+"+Math.round(g.acima*100)+"% acima do melhor"}</span>
+        </div>:<div style={{fontSize:12,color:"rgba(26,18,9,.55)",marginTop:4}}>Sem unidade comparável. Registre peso, volume ou unidades.</div>}
+      </div>
+      {ab&&ok&&detalhe(g)}
+      {ab&&!ok&&<div style={{marginTop:10}}>{g.arr.map(r=><div key={r.id} style={{fontSize:12.5,padding:"4px 0"}}>{fdFull(r.data)} · {R(r.preco)}</div>)}</div>}
+    </div>;
+  };
+  return <div className="fade">
+    <div className="card" style={{marginBottom:14}}>
+      <div style={{...lab,marginBottom:8,fontWeight:500}}>Preços ao longo da vida</div>
+      {comStats.length===0?<div style={{fontSize:13,color:"rgba(26,18,9,.6)",lineHeight:1.5}}>Registre o que você compra. Com o tempo o app mostra onde e quando cada item saiu mais barato e quanto você poderia ter economizado.</div>
+      :<><div style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:8}}>
+        {[["Itens",String(grupos.length)],["Compras",String(regs.length)],["Economia possível",R(ecoTotal)]].map(x=><div key={x[0]} style={{background:"rgba(26,18,9,.04)",borderRadius:10,padding:"9px 10px"}}><div style={lab}>{x[0]}</div><div className="num" style={{fontSize:x[0]==="Economia possível"?15:20,fontWeight:700,marginTop:2}}>{x[1]}</div></div>)}</div>
+        {lojas.length>0&&<div style={{fontSize:12.5,color:"rgba(26,18,9,.7)",marginTop:10,lineHeight:1.5}}>Onde mais saiu mais barato: {lojas.map(l=><b key={l[0]} style={{fontWeight:700}}>{l[0]} ({l[1]} {l[1]>1?"itens":"item"}) </b>)}</div>}
+        <div style={{fontSize:11,color:"rgba(26,18,9,.5)",marginTop:6}}>"Economia possível" é quanto você teria gasto a menos se tivesse sempre pago o menor preço de cada item.</div></>}
+    </div>
+    <div className="card" style={{marginBottom:14}}>
+      <div style={{...lab,marginBottom:8,fontWeight:500}}>{edId?"Editar compra":"Nova compra"}</div>
+      <div style={{display:"grid",gap:8}}>
+        <input style={inp} list="prc-nomes" placeholder="Item (ex.: Arroz, Café, Detergente)" value={f.item} onChange={e=>setF({...f,item:e.target.value})}/>
+        <datalist id="prc-nomes">{nomes.map(n=><option key={n} value={n}/>)}</datalist>
+        <div style={{display:"flex",gap:8}}>
+          <input style={inp} inputMode="decimal" placeholder="Preço (R$)" value={f.preco} onChange={e=>setF({...f,preco:e.target.value})}/>
+          <input style={{...inp,maxWidth:90}} inputMode="decimal" placeholder="Qtd" value={f.qtd} onChange={e=>setF({...f,qtd:e.target.value})}/>
+          <select style={{...inp,maxWidth:84}} value={f.un} onChange={e=>setF({...f,un:e.target.value})}>{Object.keys(PRC_UN).map(u=><option key={u} value={u}>{u}</option>)}</select>
+        </div>
+        <div style={{display:"flex",gap:8}}>
+          <input style={inp} list="prc-locais" placeholder="Onde comprou" value={f.local} onChange={e=>setF({...f,local:e.target.value})}/>
+          <datalist id="prc-locais">{locaisAll.map(n=><option key={n} value={n}/>)}</datalist>
+          <input style={{...inp,maxWidth:150}} type="date" value={f.data} onChange={e=>setF({...f,data:e.target.value})}/>
+        </div>
+        <div style={{display:"flex",gap:8}}>
+          <button onClick={salvar} style={{...btn("linear-gradient(135deg,#C8235F,#9B1448)"),flex:1}}>{edId?"Salvar alterações":"Salvar compra"}</button>
+          {edId&&<button onClick={()=>{setEdId(null);setF(vazio());}} style={btn("rgba(26,18,9,.07)","#1A1209")}>Cancelar</button>}
+        </div>
+        <div style={{fontSize:11,color:"rgba(26,18,9,.5)",lineHeight:1.5}}>Quantidade e unidade (kg, g, L, ml, un) permitem comparar o preço por kg ou por litro, mesmo com embalagens diferentes.</div>
+      </div>
+    </div>
+    <div className="card" style={{marginBottom:14}}>
+      <div style={{...lab,marginBottom:8,fontWeight:500}}>Ler nota fiscal</div>
+      {!nota&&<>
+        <input ref={fileRef} type="file" accept="image/*" multiple style={{display:"none"}} onChange={e=>{lerNota(e.target.files,""); e.target.value="";}}/>
+        <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+          <button disabled={busy} onClick={()=>fileRef.current&&fileRef.current.click()} style={btn("rgba(26,18,9,.9)")}>{busy?"Lendo…":"📷 Foto da nota"}</button>
+          <button disabled={busy} onClick={()=>setVerTxt(!verTxt)} style={btn("rgba(26,18,9,.07)","#1A1209")}>Colar texto</button>
+        </div>
+        {verTxt&&<div style={{marginTop:8,display:"grid",gap:8}}><textarea style={{...inp,minHeight:90,resize:"vertical"}} placeholder="Cole aqui o texto da nota ou da lista de compras" value={txt} onChange={e=>setTxt(e.target.value)}/><button disabled={busy} onClick={()=>lerNota(null,txt)} style={btn(C.green)}>{busy?"Lendo…":"Ler texto"}</button></div>}
+        <div style={{fontSize:11,color:"rgba(26,18,9,.5)",marginTop:8,lineHeight:1.5}}>A IA separa os itens, os preços e a loja. Você confere antes de salvar.</div>
+      </>}
+      {erro&&<div style={{fontSize:12.5,color:"#8B1A1A",background:"rgba(139,26,26,.07)",borderRadius:10,padding:"8px 10px",marginTop:8,lineHeight:1.45}}>{erro}</div>}
+      {nota&&<div style={{display:"grid",gap:8}}>
+        <div style={{display:"flex",gap:8}}><input style={inp} list="prc-locais" placeholder="Loja" value={nota.local} onChange={e=>setNota({...nota,local:e.target.value})}/><input style={{...inp,maxWidth:150}} type="date" value={nota.data} onChange={e=>setNota({...nota,data:e.target.value})}/></div>
+        {nota.rows.map(r=><div key={r.id} style={{display:"flex",gap:6,alignItems:"center",opacity:r.sel?1:.45}}>
+          <input type="checkbox" checked={r.sel} onChange={e=>setRow(r.id,{sel:e.target.checked})} aria-label="Incluir item" style={{flex:"none",width:18,height:18}}/>
+          <input style={{...inp,padding:"7px 9px",fontSize:13}} value={r.item} onChange={e=>setRow(r.id,{item:e.target.value})}/>
+          <input style={{...inp,padding:"7px 9px",fontSize:13,maxWidth:74}} inputMode="decimal" value={r.preco} onChange={e=>setRow(r.id,{preco:e.target.value})} aria-label="Preço"/>
+          <input style={{...inp,padding:"7px 6px",fontSize:13,maxWidth:46}} inputMode="decimal" value={r.qtd} placeholder="qtd" onChange={e=>setRow(r.id,{qtd:e.target.value})} aria-label="Quantidade"/>
+          <select style={{...inp,padding:"7px 4px",fontSize:12.5,maxWidth:54}} value={r.un} onChange={e=>setRow(r.id,{un:e.target.value})} aria-label="Unidade">{Object.keys(PRC_UN).map(u=><option key={u} value={u}>{u}</option>)}</select>
+        </div>)}
+        <div style={{display:"flex",gap:8}}><button onClick={addNota} style={{...btn(C.green),flex:1}}>Adicionar {nota.rows.filter(r=>r.sel).length} itens</button><button onClick={()=>setNota(null)} style={btn("rgba(26,18,9,.07)","#1A1209")}>Cancelar</button></div>
+      </div>}
+    </div>
+    {grupos.length>0&&<div style={{display:"flex",gap:8,marginBottom:10}}>
+      <input style={inp} placeholder="Buscar item" value={q} onChange={e=>setQ(e.target.value)}/>
+      <select style={{...inp,maxWidth:170}} value={ord} onChange={e=>setOrd(e.target.value)}><option value="eco">Maior economia</option><option value="rec">Mais recentes</option><option value="az">A–Z</option></select>
+    </div>}
+    {grupos.length===0&&<div className="card" style={{textAlign:"center",padding:30,color:"rgba(26,18,9,.55)",fontSize:14}}>Nenhuma compra registrada ainda</div>}
+    {lista.map(card)}
+  </div>;
+}
+
 function DesejosTab({userId}){
   const [itens,setItens]=useLS("v5_fin_desejos",[],userId);
   const itRef=useRef(itens); itRef.current=itens;
@@ -10496,7 +10694,9 @@ function sugerirPoupanca(sobra,objs){
   return {itens};
 }
 
-function FluxoSankey({entradas,despesas,investido,cats,rotulo,objetivos}){
+function FluxoSankey({entradas,despesas,investido,cats,rotulo,objetivos,largo}){
+  const wd=!!largo;
+  const Rc=v=>"R$ "+Math.round(v).toLocaleString("pt-BR");
   const e=Math.max(0,+entradas||0), d=Math.max(0,+despesas||0), iv=Math.max(0,+investido||0);
   const T=Math.max(e,d+iv);
   if(T<=0)return <div style={{textAlign:"center",padding:"22px 8px",fontSize:13,color:"rgba(26,18,9,.55)"}}>Sem lançamentos neste mês ainda.</div>;
@@ -10517,19 +10717,19 @@ function FluxoSankey({entradas,despesas,investido,cats,rotulo,objetivos}){
   const outrosV=reais.slice(3).reduce((q,x)=>q+x.v,0); if(outrosV>0.5)gv.push({n:"Outros objetivos",v:outrosV});
   if(reserva&&reserva.v>0.5)gv.push({n:"Reserva livre",v:reserva.v});
   gv.forEach((x,i)=>dn.push({n:x.n,v:x.v,c:x.n==="Reserva livre"?"#B7B09A":verdes[i%verdes.length],from:"Sobra",extra:i===0?5:0}));
-  const W=340,top0=8,gap=5,bw=8,x0=2,x1=158,x2=W-bw-2;
-  const H=Math.max(236,dn.length*19+16);
+  const W=wd?900:340,top0=8,gap=wd?7:5,bw=wd?10:8,x0=wd?172:2,x1=wd?440:158,x2=wd?700:W-bw-2;
+  const H=wd?Math.max(300,dn.length*32+24):Math.max(236,dn.length*19+16);
   const ng=Math.max(esq.length,meio.length)-1;
   const k=(H-top0*2-ng*gap)/T;
   const lay=(nodes,x,kk=k,mh=2)=>{const tot=nodes.reduce((q,n)=>q+Math.max(n.v*kk,mh)+(n.extra||0),0)+(nodes.length-1)*gap;let y=top0+(H-top0*2-tot)/2;return nodes.map(n=>{y+=(n.extra||0);const h=Math.max(n.v*kk,mh);const r={...n,x,y,h};y+=h+gap;return r;});};
   const L=lay(esq.filter(n=>n.v>0),x0), M=lay(meio,x1);
   const somaR=dn.reduce((q,n)=>q+n.v,0), extrasR=dn.reduce((q,n)=>q+(n.extra||0),0);
-  const MH=14; let kR=somaR>0?Math.min((H-top0*2-(dn.length-1)*gap-extrasR)/somaR,k*4):k;
+  const MH=wd?26:14; let kR=somaR>0?Math.min((H-top0*2-(dn.length-1)*gap-extrasR)/somaR,k*4):k;
   const totR=kk=>dn.reduce((a,n)=>a+Math.max(n.v*kk,MH),0)+(dn.length-1)*gap+extrasR;
   for(let q=0;q<40&&totR(kR)>H-top0*2;q++)kR*=0.94;
   const R2=lay(dn,x2,kR,MH);
-  const links=[];
-  const ribbon=(a,ya,b,yb,h,c,key,h2)=>{const xa=a.x+bw,xb=b.x,m=(xa+xb)/2,g=h2==null?h:h2;return <path key={key} d={`M${xa},${ya} C${m},${ya} ${m},${yb} ${xb},${yb} L${xb},${yb+g} C${m},${yb+g} ${m},${ya+h} ${xa},${ya+h} Z`} fill={c} opacity=".28"/>;};
+  const links=[], defs=[];
+  const ribbon=(a,ya,b,yb,h,c,key,h2)=>{const xa=a.x+bw,xb=b.x,m=(xa+xb)/2,g=h2==null?h:h2; const id="skg"+defs.length+(wd?"w":"n"); defs.push(<linearGradient key={id} id={id} gradientUnits="userSpaceOnUse" x1={xa} y1="0" x2={xb} y2="0"><stop offset="0" stopColor={a.c}/><stop offset="1" stopColor={b.c}/></linearGradient>); return <path key={key} d={`M${xa},${ya} C${m},${ya} ${m},${yb} ${xb},${yb} L${xb},${yb+g} C${m},${yb+g} ${m},${ya+h} ${xa},${ya+h} Z`} fill={`url(#${id})`} opacity=".5"/>;};
   // esquerda → meio, preenchendo na ordem
   const usadoL={}, usadoM={};
   L.forEach(l=>{let rest=l.v; M.forEach(m=>{const cap=m.v-(usadoM[m.n]||0); const v=Math.min(rest,cap); if(v>0.001){const h=v*k; links.push(ribbon(l,l.y+(usadoL[l.n]||0),m,m.y+(usadoM[m.n]||0),h,m.c,"a"+l.n+m.n)); usadoL[l.n]=(usadoL[l.n]||0)+h; usadoM[m.n]=(usadoM[m.n]||0)+h; rest-=v;}});});
@@ -10537,19 +10737,24 @@ function FluxoSankey({entradas,despesas,investido,cats,rotulo,objetivos}){
   const yy={};
   R2.forEach(r=>{const src=M.find(m=>m.n===r.from); if(!src)return; if(yy[r.from]==null)yy[r.from]=src.y; links.push(ribbon(src,yy[r.from],r,r.y,r.v*k,r.c,"b"+r.n,r.h)); yy[r.from]+=r.v*k;});
   // rótulos da direita sem sobreposição
-  const ly=[]; R2.forEach((r,i)=>{let y=r.y+r.h/2; if(i>0)y=Math.max(y,ly[i-1]+15); ly.push(y);});
-  for(let i=ly.length-1;i>=0;i--){const lim=i===ly.length-1?H-8:ly[i+1]-15; if(ly[i]>lim)ly[i]=lim;}
+  const ly=[]; R2.forEach((r,i)=>{let y=r.y+r.h/2; if(i>0)y=Math.max(y,ly[i-1]+(wd?28:15)); ly.push(y);});
+  for(let i=ly.length-1;i>=0;i--){const lim=i===ly.length-1?H-(wd?14:8):ly[i+1]-(wd?28:15); if(ly[i]>lim)ly[i]=lim;}
   const pct=v=>Math.round(v/T*100)+"%";
   const halo={paintOrder:"stroke",stroke:"#FFFCF4",strokeWidth:3,strokeLinejoin:"round"};
-  const tn={fontSize:10,fontWeight:600,fill:"#1A1209",fontFamily:"'DM Sans',sans-serif",...halo};
-  const tv={fontSize:8.8,fill:"rgba(26,18,9,.65)",fontFamily:"'DM Sans',sans-serif",...halo};
+  const tn={fontSize:wd?13:10,fontWeight:600,fill:"#1A1209",fontFamily:"'DM Sans',sans-serif",...halo};
+  const tv={fontSize:wd?11.5:8.8,fill:"rgba(26,18,9,.65)",fontFamily:"'DM Sans',sans-serif",...halo};
   return <div>
-    <div style={{display:"flex",justifyContent:"space-between",fontSize:10,color:"rgba(26,18,9,.5)",fontFamily:"'DM Mono',ui-monospace,monospace",marginBottom:4}}><span>Fluxo de {rotulo}</span><span>escala ampliada</span></div>
-    <svg viewBox={`0 0 ${W} ${H}`} style={{width:"100%",maxWidth:520,height:"auto",display:"block",margin:"0 auto"}} role="img" aria-label={"Fluxo da renda em "+rotulo}>
+    <div style={{display:"flex",justifyContent:"space-between",fontSize:10,color:"rgba(26,18,9,.5)",fontFamily:"'DM Mono',ui-monospace,monospace",marginBottom:4}}><span>Fluxo de {rotulo}</span></div>
+    <svg viewBox={`0 0 ${W} ${H}`} style={{width:"100%",maxWidth:wd?1000:520,height:"auto",display:"block",margin:"0 auto"}} role="img" aria-label={"Fluxo da renda em "+rotulo}>
+      <defs>{defs}</defs>
       {links}
-      {L.map(n=><g key={n.n}><rect x={n.x} y={n.y} width={bw} height={n.h} fill={n.c} rx="1.5"/><text x={n.x+bw+6} y={n.y+n.h/2-1} style={tn}>{n.n}</text><text x={n.x+bw+6} y={n.y+n.h/2+10.5} style={tv}>{R(n.v)}{n.n==="Renda"?" · "+pct(n.v):""}</text></g>)}
-      {M.map(n=><g key={n.n}><rect x={n.x} y={n.y} width={bw} height={n.h} fill={n.c} rx="1.5"/><text x={n.x-6} y={n.y+n.h/2-1} textAnchor="end" style={tn}>{n.n}</text><text x={n.x-6} y={n.y+n.h/2+10.5} textAnchor="end" style={tv}>{R(n.v)} · {pct(n.v)}</text></g>)}
-      {R2.map((n,i)=><g key={n.n}><rect x={n.x} y={n.y} width={bw} height={n.h} fill={n.c} rx="1.5"/><text x={n.x-6} y={ly[i]+3.5} textAnchor="end" style={tn}>{n.n.length>17?n.n.slice(0,16)+"…":n.n}<tspan style={{fontWeight:400,fill:"rgba(26,18,9,.65)"}}>{"  "+R(n.v)}</tspan></text></g>)}
+      {L.map(n=><g key={n.n}><rect x={n.x} y={n.y} width={bw} height={n.h} fill={n.c} rx="2"/>{wd
+        ?<><text x={n.x-10} y={n.y+n.h/2-1} textAnchor="end" style={tn}>{n.n}</text><text x={n.x-10} y={n.y+n.h/2+14} textAnchor="end" style={tv}>{Rc(n.v)}{n.n==="Renda"?" · "+pct(n.v):""}</text></>
+        :<><text x={n.x+bw+6} y={n.y+n.h/2-1} style={tn}>{n.n}</text><text x={n.x+bw+6} y={n.y+n.h/2+10.5} style={tv}>{Rc(n.v)}{n.n==="Renda"?" · "+pct(n.v):""}</text></>}</g>)}
+      {M.map(n=><g key={n.n}><rect x={n.x} y={n.y} width={bw} height={n.h} fill={n.c} rx="2"/><text x={n.x-(wd?12:6)} y={n.y+n.h/2-1} textAnchor="end" style={tn}>{n.n}</text><text x={n.x-(wd?12:6)} y={n.y+n.h/2+(wd?14:10.5)} textAnchor="end" style={tv}>{Rc(n.v)} · {pct(n.v)}</text></g>)}
+      {R2.map((n,i)=><g key={n.n}><rect x={n.x} y={n.y} width={bw} height={n.h} fill={n.c} rx="2"/>{wd
+        ?<><text x={n.x+bw+12} y={ly[i]-1} style={tn}>{n.n.length>24?n.n.slice(0,23)+"…":n.n}</text><text x={n.x+bw+12} y={ly[i]+13} style={tv}>{Rc(n.v)} · {pct(n.v)}</text></>
+        :<text x={n.x-6} y={ly[i]+3.5} textAnchor="end" style={tn}>{n.n.length>17?n.n.slice(0,16)+"…":n.n}<tspan style={{fontWeight:400,fill:"rgba(26,18,9,.65)"}}>{"  "+Rc(n.v)}</tspan></text>}</g>)}
     </svg>
     <div style={{fontSize:12,color:"rgba(26,18,9,.65)",marginTop:6,lineHeight:1.5}}>{e>0?(falta>0?"Neste mês saiu "+R(falta)+" além da renda (veio do saldo anterior).":"Você guardou "+Math.round((sobra+iv)/e*100)+"% da renda"+(iv>0?" ("+R(iv)+" investidos"+(sobra>0?" e "+R(sobra)+" de sobra":"")+")":"")+"."):"Sem renda lançada neste mês."}</div>
     {sobra>0&&sg.itens.length>0&&<div style={{marginTop:10,paddingTop:10,borderTop:"1px solid rgba(0,0,0,.08)"}}>
@@ -11467,6 +11672,7 @@ function AppMain({user, onLogout}) {
     {id:"investimentos",icon:"◎",label:"Invest."},
     {id:"objetivos",icon:"◉",label:"Objetivos"},
     {id:"desejos",icon:"♡",label:"Desejos"},
+    {id:"precos",icon:"◇",label:"Preços"},
     {id:"dividas",icon:"◷",label:"Dívidas"},
     {id:"cartoes",icon:"▭",label:"Cartões"},
     {id:"previsao",icon:"◈",label:"Previsão"},
@@ -12659,7 +12865,7 @@ function AppMain({user, onLogout}) {
             <div className={CARD} style={{marginBottom:10,padding:"16px 14px"}}>
               <div style={{fontSize:12,fontWeight:500,color:"#1A1209",letterSpacing:".04em",textTransform:"uppercase",fontFamily:"'DM Mono',ui-monospace,monospace",marginBottom:10,padding:"0 4px"}}>Para onde foi sua renda</div>
               {(()=>{const g={};movsDoMes.filter(m=>m.tipo==="saida").forEach(m=>{const pai=m.categoria.includes("·")?m.categoria.split("·")[0].trim():m.categoria;const nm=(pai||"Outros").replace(/^[^\p{L}\p{N}]+/u,"").trim()||"Outros";g[nm]=(g[nm]||0)+m.valor;});if(parcelasDividaMes>0)g["Parcelas de dívidas"]=(g["Parcelas de dívidas"]||0)+parcelasDividaMes;
-                return <FluxoSankey entradas={entradas} despesas={saidasTotal} investido={Math.max(0,transferencias)} cats={Object.entries(g)} rotulo={monthLabel(selMes)} objetivos={objetivos}/>;})()}
+                return <FluxoSankey entradas={entradas} despesas={saidasTotal} investido={Math.max(0,transferencias)} cats={Object.entries(g)} rotulo={monthLabel(selMes)} objetivos={objetivos} largo={!isMobile&&larguraTela>=900}/>;})()}
             </div>
 
             {/* Presente vs Futuro */}
@@ -13134,6 +13340,7 @@ function AppMain({user, onLogout}) {
         )}
 
         {tab==="desejos"&&<DesejosTab userId={userId}/>}
+        {tab==="precos"&&<PrecosTab userId={userId}/>}
 
         {/* ══ DÍVIDAS ══ */}
         {tab==="dividas"&&(
