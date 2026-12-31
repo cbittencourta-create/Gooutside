@@ -7,7 +7,7 @@ import {
   Smartphone, PenLine, TrendingDown, ClipboardList, Sparkles, Sparkle, Trophy, Square, Sun, Dog,
   Gift, FolderOpen, Bot, Key, FileEdit, AlertCircle, GlassWater, User, Building2, Clock,
   MessageCircle, Bell, Timer, Scissors, Plus, Check, SlidersHorizontal, Eye, EyeOff,
-  GripVertical, LayoutGrid, X, ArrowUpRight,
+  GripVertical, LayoutGrid, X, ArrowUpRight, ShoppingBasket,
 } from "lucide-react";
 import { Responsive as ResponsiveGridLayoutBase, WidthProvider } from "react-grid-layout";
 import "react-grid-layout/css/styles.css";
@@ -10438,21 +10438,64 @@ function prcAgrupar(regs){
     return {...base,min,last,max,avg,eco,acima:min.pb>0?(last.pb-min.pb)/min.pb:0,locais,meses,rot:v[0].rot,fat:v[0].fat};
   });
 }
-function PrecoLinha({v,fat}){
-  const W=320,H=120,pl=8,pr=8,pt=18,pb=18;
+const PRC_CATS=[
+  {k:/arroz|feij|macarr|massa|farinha|aveia|cereal|\bpao\b|trigo|tapioca|biscoito|bolacha/,il:"graos",g:"mercearia",c:"#B8944F"},
+  {k:/cafe|\bcha\b|achocolat|cacau/,il:"cafe",g:"mercearia",c:"#8A5A44"},
+  {k:/oleo|azeite|vinagre|\bsal\b|acucar|molho|tempero/,il:"oleo",g:"mercearia",c:"#B8944F"},
+  {k:/leite|queijo|iogurte|manteiga|requeij|creme de leite|nata/,il:"leite",g:"laticinios",c:"#5B7C94"},
+  {k:/\bovo/,il:"ovo",g:"laticinios",c:"#B8944F"},
+  {k:/filet|bife|carne|frango|picanha|patinho|acem|linguica|bacon|hamburg|costela|porco|\bfile\b/,il:"carne",g:"carnes",c:"#B5473F"},
+  {k:/peixe|salmao|tilapia|camarao|atum|sardinha/,il:"peixe",g:"carnes",c:"#5B7C94"},
+  {k:/tomate|pimentao|alface|cenoura|cebola|batata|brocolis|abobrinha|pepino|couve|legume|verdura|alho|salada/,il:"legume",g:"hortifruti",c:"#6F9560"},
+  {k:/\buva|banana|\bmaca|laranja|limao|morango|mamao|manga|abacaxi|fruta|melancia|\bpera|abacate/,il:"fruta",g:"hortifruti",c:"#C8235F"},
+  {k:/agua|suco|refri|cerveja|vinho|bebida/,il:"bebida",g:"bebidas",c:"#5B7C94"},
+  {k:/detergente|sabao|desinfet|amaciante|limpa|esponja|papel|shampoo|sabonete|creme dental|pasta de dente|higien|desodorante/,il:"limpeza",g:"limpeza",c:"#1A1209"},
+];
+const PRC_GRUPOS=[["mercearia","Mercearia"],["carnes","Carnes e peixes"],["hortifruti","Hortifruti"],["laticinios","Laticínios e ovos"],["bebidas","Bebidas"],["limpeza","Limpeza e higiene"],["outros","Outros"]];
+function prcIcone(nome){const t=normTxt(nome||""); const f=PRC_CATS.find(c=>c.k.test(t)); return f||{il:"outros",g:"outros",c:"#8A5A44"};}
+function PrcIlu({il,c,size}){
+  const f="rgba(26,18,9,.07)"; const P=(d,fill)=><path d={d} fill={fill?f:"none"}/>;
+  const body={
+    graos:<>{P("M24 42V13")}<ellipse cx="24" cy="9.5" rx="3.2" ry="5" fill={f}/>{[20,29,38].map(y=><g key={y}>{P("M24 "+y+" C18 "+y+" 14 "+(y-4)+" 14 "+(y-9)+" C20 "+(y-9)+" 24 "+(y-5)+" 24 "+y+"Z",1)}{P("M24 "+y+" C30 "+y+" 34 "+(y-4)+" 34 "+(y-9)+" C28 "+(y-9)+" 24 "+(y-5)+" 24 "+y+"Z",1)}</g>)}</>,
+    cafe:<>{P("M10 20H34V28C34 35 29 40 22 40C15 40 10 35 10 28Z",1)}{P("M34 23H37C40 23 41 25.5 41 27.5C41 30 39 32 36 32H33.5")}{P("M8 44H38")}{P("M17 8C15 11 19 12 17 15")}{P("M24 8C22 11 26 12 24 15")}</>,
+    oleo:<>{P("M24 6C30 14 36 20 36 29C36 36 31 41 24 41C17 41 12 36 12 29C12 20 18 14 24 6Z",1)}{P("M18 31C18 28 19.5 25.5 21 24")}</>,
+    leite:<>{P("M19 6H29V11H19Z")}{P("M19 11L17 16V40C17 41.5 18.5 43 20 43H28C29.5 43 31 41.5 31 40V16L29 11",1)}{P("M17 24H31V34H17")}</>,
+    ovo:<>{P("M24 7C32 7 38 20 38 28C38 35 32 41 24 41C16 41 10 35 10 28C10 20 16 7 24 7Z",1)}{P("M17 28C17 24 19 20 22 17")}</>,
+    carne:<>{P("M8 25C8 14 19 8 29 10C41 12 43 24 36 32C29 40 11 38 8 25Z",1)}<circle cx="26" cy="22" r="4.5"/>{P("M14 25C16 23 18 23 19 25")}</>,
+    peixe:<>{P("M6 24C12 14 28 14 34 24C28 34 12 34 6 24Z",1)}{P("M34 24L43 16V32Z",1)}<circle cx="14" cy="22" r="1.3" fill={c}/>{P("M21 16C22 12 26 12 27 15")}</>,
+    legume:<>{P("M11 28C11 20 17 16 24 16C31 16 37 20 37 28C37 36 31 41 24 41C17 41 11 36 11 28Z",1)}{P("M24 16C20 11 15 12 14 15C18 17 21 17 24 16Z",1)}{P("M24 16C28 11 33 12 34 15C30 17 27 17 24 16Z",1)}{P("M24 16V9")}{P("M17 27C17 25 18 23.5 19.5 23")}</>,
+    fruta:<>{P("M24 15C28 11 38 12 38 24C38 34 31 42 26 41C25 40.5 23 40.5 22 41C17 42 10 34 10 24C10 12 20 11 24 15Z",1)}{P("M24 15C24 11 25 9 27 7")}{P("M26 11C30 7 35 8 35 8C34 12 30 14 26 11Z",1)}</>,
+    bebida:<>{P("M14 8H34L31 41C31 42 30 43 29 43H19C18 43 17 42 17 41Z",1)}{P("M15.5 22C19 20 21 24 24 22C27 20 29 24 32.5 22")}{P("M27 8L30 3")}</>,
+    limpeza:<>{P("M13 24H29V40C29 41.5 28 43 26.5 43H15.5C14 43 13 41.5 13 40Z",1)}{P("M16 24V19H27V24")}{P("M16 19V14H30L33 17V19")}{P("M38 8V15M34.5 11.5H41.5")}{P("M40 23V27M38 25H42")}</>,
+    outros:<>{P("M15 20C15 11 33 11 33 20")}{P("M7 20H41L37 40C36.7 41.5 35.5 42 34.5 42H13.5C12.5 42 11.3 41.5 11 40Z",1)}{P("M19 26V36M24 26V36M29 26V36")}</>,
+  };
+  return <svg width={size||30} height={size||30} viewBox="0 0 48 48" fill="none" stroke={c} strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{body[il]||body.outros}</svg>;
+}
+function PrecoSpark({v,fat,cor}){
+  const W=58,H=20,p=3; const ps=v.map(r=>r.pb*fat);
+  if(ps.length<2)return <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} aria-hidden="true"><line x1={p} x2={W-p} y1={H/2} y2={H/2} stroke="rgba(26,18,9,.18)" strokeWidth="1.5" strokeDasharray="2 3"/><circle cx={W-p} cy={H/2} r="3" fill={cor}/></svg>;
+  const lo=Math.min(...ps), hi=Math.max(...ps), sp=(hi-lo)||1;
+  const X=i=>p+(W-2*p)*i/(ps.length-1), Y=x=>H-p-(H-2*p)*(x-lo)/sp;
+  return <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} aria-hidden="true"><polyline points={ps.map((x,i)=>X(i)+","+Y(x)).join(" ")} fill="none" stroke={cor} strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" opacity=".85"/><circle cx={X(ps.length-1)} cy={Y(ps[ps.length-1])} r="3" fill={cor}/></svg>;
+}
+function PrecoLinha({v,fat,corDe}){
+  const W=320,H=130,pl=10,pr=10,pt=20,pb=20;
   const ts=v.map(r=>new Date((r.data||"2000-01-01")+"T12:00:00").getTime());
   const t0=Math.min(...ts), t1=Math.max(...ts), ps=v.map(r=>r.pb*fat);
-  const lo=Math.min(...ps), hi=Math.max(...ps), pad=(hi-lo)*0.15||hi*0.1||1;
+  const lo=Math.min(...ps), hi=Math.max(...ps), pad=(hi-lo)*0.18||hi*0.1||1;
   const X=i=>t1===t0?(pl+(W-pl-pr)*(v.length===1?.5:i/(v.length-1))):pl+(W-pl-pr)*(ts[i]-t0)/(t1-t0);
   const Y=p=>pt+(H-pt-pb)*(1-(p-(lo-pad))/((hi+pad)-(lo-pad)));
-  const iMin=ps.indexOf(lo);
+  const iMin=ps.indexOf(lo); const base=H-pb;
+  const pts=v.map((r,i)=>X(i)+","+Y(ps[i])).join(" ");
   return <svg viewBox={`0 0 ${W} ${H}`} style={{width:"100%",height:"auto",display:"block"}} role="img" aria-label="Preço ao longo do tempo">
-    <line x1={pl} x2={W-pr} y1={Y(lo)} y2={Y(lo)} stroke="rgba(63,107,48,.35)" strokeDasharray="3 3"/>
-    <polyline points={v.map((r,i)=>X(i)+","+Y(ps[i])).join(" ")} fill="none" stroke="#8A5A44" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round"/>
-    {v.map((r,i)=><circle key={r.id||i} cx={X(i)} cy={Y(ps[i])} r={i===iMin?5:3.2} fill={i===iMin?"#3F6B30":"#8A5A44"} stroke="#FFFCF4" strokeWidth="2"/>)}
-    <text x={Math.min(Math.max(X(iMin),30),W-30)} y={Math.max(Y(lo)+14,12)} textAnchor="middle" style={{fontSize:10,fontWeight:600}}>{R(lo)}</text>
-    <text x={pl} y={H-3} style={{fontSize:9}}>{prcMes(v[0].data)}</text>
-    {v.length>1&&<text x={W-pr} y={H-3} textAnchor="end" style={{fontSize:9}}>{prcMes(v[v.length-1].data)}</text>}
+    <defs><linearGradient id="prcarea" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#1A1209" stopOpacity=".07"/><stop offset="100%" stopColor="#1A1209" stopOpacity="0"/></linearGradient></defs>
+    {v.length>1&&<polygon points={X(0)+","+base+" "+pts+" "+X(v.length-1)+","+base} fill="url(#prcarea)"/>}
+    <line x1={pl} x2={W-pr} y1={Y(lo)} y2={Y(lo)} stroke="rgba(78,122,67,.55)" strokeDasharray="3 3"/>
+    <polyline points={pts} fill="none" stroke="rgba(26,18,9,.75)" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round"/>
+    {v.map((r,i)=><circle key={r.id||i} cx={X(i)} cy={Y(ps[i])} r={i===iMin?6:4} fill={corDe?corDe(r):"#1A1209"} stroke="#FFFCF4" strokeWidth="2"/>)}
+    <text x={Math.min(Math.max(X(iMin),32),W-32)} y={Y(lo)-11<12?Math.min(Y(lo)+17,H-pb-2):Y(lo)-11} textAnchor="middle" style={{fontSize:10,fontWeight:700}}>{R(lo)}</text>
+    <text x={pl} y={H-4} style={{fontSize:9}}>{prcMes(v[0].data)}</text>
+    {v.length>1&&<text x={W-pr} y={H-4} textAnchor="end" style={{fontSize:9}}>{prcMes(v[v.length-1].data)}</text>}
   </svg>;
 }
 function PrecosTab({userId,cartoes,onLancar}){
@@ -10464,10 +10507,11 @@ function PrecosTab({userId,cartoes,onLancar}){
   const [nota,setNota]=useState(null); const [busy,setBusy]=useState(false); const [erro,setErro]=useState(""); const [txt,setTxt]=useState(""); const [verTxt,setVerTxt]=useState(false);
   const [compras,setCompras]=useLS("v5_fin_lista",[],userId);
   const lr=useRef(compras); lr.current=compras;
-  const [novoLi,setNovoLi]=useState("");
+  const [novoLi,setNovoLi]=useState(""); const [vis,setVis]=useState("itens"); const [cat,setCat]=useState("todos");
   const [lanc,setLanc]=useState({on:true,forma:"pix",cartaoId:""});
   const [okMsg,setOkMsg]=useState("");
   const inp={background:"#fff",border:"1px solid rgba(26,18,9,.16)",borderRadius:10,padding:"9px 11px",fontSize:14,fontFamily:"'DM Sans',sans-serif",color:"#1A1209",width:"100%",minWidth:0,outline:"none"};
+  const box={background:"#FFFCF4",border:"1px solid rgba(26,18,9,.1)",borderRadius:14,padding:16};
   const lab={fontSize:10,letterSpacing:".08em",textTransform:"uppercase",fontFamily:"'DM Mono',ui-monospace,monospace",color:"rgba(26,18,9,.55)"};
   const btn=(bg,cor)=>({background:bg,border:"none",borderRadius:10,padding:"10px 14px",fontSize:13,fontWeight:700,color:cor||"#fff",cursor:"pointer",fontFamily:"inherit"});
   const grupos=useMemo(()=>prcAgrupar(regs),[regs]);
@@ -10483,7 +10527,7 @@ function PrecosTab({userId,cartoes,onLancar}){
     if(!edId)marcarLista([item]);
     setEdId(null); setF({...vazio(),local:r.local,data:r.data});
   };
-  const editar=r=>{setEdId(r.id); setF({item:r.item,preco:String(r.preco).replace(".",","),qtd:(r.qtd&&r.qtd!==1)||r.un!=="un"?String(r.qtd||1).replace(".",","):"",un:r.un||"un",local:r.local||"",data:r.data||today()}); if(window.scrollTo)window.scrollTo({top:0,behavior:"smooth"});};
+  const editar=r=>{setVis("add"); setEdId(r.id); setF({item:r.item,preco:String(r.preco).replace(".",","),qtd:(r.qtd&&r.qtd!==1)||r.un!=="un"?String(r.qtd||1).replace(".",","):"",un:r.un||"un",local:r.local||"",data:r.data||today()}); if(window.scrollTo)window.scrollTo({top:0,behavior:"smooth"});};
   const lerNota=async(files,texto)=>{
     setBusy(true); setErro("");
     try{
@@ -10515,22 +10559,38 @@ function PrecosTab({userId,cartoes,onLancar}){
   const ecoTotal=comStats.reduce((a,g)=>a+g.eco,0);
   const vit={}; comStats.forEach(g=>{if(g.locais.length>=2&&g.locais[0].nome!=="Sem local")vit[g.locais[0].nome]=(vit[g.locais[0].nome]||0)+1;});
   const lojas=Object.entries(vit).sort((a,b)=>b[1]-a[1]).slice(0,3);
-  const lista=grupos.filter(g=>!q.trim()||normTxt(g.nome).includes(normTxt(q))).sort((a,b)=>ord==="az"?a.nome.localeCompare(b.nome):ord==="rec"?((b.arr[b.arr.length-1].data||"").localeCompare(a.arr[a.arr.length-1].data||"")):(b.eco-a.eco));
+  const catDe=g=>prcIcone(g.nome).g;
+  const contCat={}; grupos.forEach(g=>{const k=catDe(g); contCat[k]=(contCat[k]||0)+1;});
+  const lista=grupos.filter(g=>(cat==="todos"||catDe(g)===cat)&&(!q.trim()||normTxt(g.nome).includes(normTxt(q)))).sort((a,b)=>ord==="az"?a.nome.localeCompare(b.nome):ord==="rec"?((b.arr[b.arr.length-1].data||"").localeCompare(a.arr[a.arr.length-1].data||"")):(b.eco-a.eco));
   const pp=(g,pb)=>R(pb*g.fat)+"/"+g.rot;
+  const SC=["#1A1209","#6B7A8F","#B08D57","#4E7A43","#8C5E4A","#8A8378"];
   const detalhe=g=>{
     const m0=g.meses.length>=3?g.meses[0]:null; const primeiro=g.v[0];
     const tend=g.v.length>=2&&(new Date(g.last.data)-new Date(primeiro.data))>=30*86400000?((g.last.pb-primeiro.pb)/primeiro.pb):null;
+    const idxL={}; g.locais.forEach((l,i)=>{idxL[normTxt(l.nome)]=i;});
+    const corLoja=nm=>SC[(idxL[normTxt(nm)]||0)%SC.length];
+    const corDe=r=>corLoja((r.local||"").trim()||"Sem local");
+    const mMap={}; g.meses.forEach(x=>{mMap[x.m]=x;}); const mMin=g.meses.length?g.meses[0].avg:0, mMax=g.meses.length?g.meses[g.meses.length-1].avg:0;
+    const linhaInfo=(Ic,cor,txt,k)=><div key={k} style={{display:"flex",gap:9,alignItems:"flex-start",fontSize:12.5,lineHeight:1.45,color:"rgba(26,18,9,.8)"}}><span style={{width:24,height:24,borderRadius:99,border:"1px solid rgba(26,18,9,.16)",display:"inline-flex",alignItems:"center",justifyContent:"center",flex:"none"}}><Ic size={13} strokeWidth={2.2} style={{color:cor}}/></span><span style={{paddingTop:3}}>{txt}</span></div>;
     return <div style={{marginTop:12,paddingTop:12,borderTop:"1px solid rgba(26,18,9,.08)"}}>
-      <PrecoLinha v={g.v} fat={g.fat}/>
-      <div style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:8,margin:"10px 0"}}>
-        {[["Menor",pp(g,g.min.pb)],["Média",pp(g,g.avg)],["Maior",pp(g,g.max.pb)]].map(x=><div key={x[0]} style={{background:"rgba(26,18,9,.04)",borderRadius:10,padding:"8px 10px"}}><div style={lab}>{x[0]}</div><div className="num" style={{fontSize:13.5,fontWeight:700,marginTop:2}}>{x[1]}</div></div>)}
+      <div style={{padding:"4px 0 2px"}}><PrecoLinha v={g.v} fat={g.fat} corDe={corDe}/></div>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:8,margin:"10px 0 14px"}}>
+        {[["Menor",pp(g,g.min.pb),"#3F6B30"],["Média",pp(g,g.avg),"#1A1209"],["Maior",pp(g,g.max.pb),"#8B1A1A"]].map(x=><div key={x[0]} style={{borderTop:"2px solid "+x[2],paddingTop:6}}><div style={lab}>{x[0]}</div><div className="num" style={{fontSize:14,fontWeight:700,marginTop:2,color:x[2]}}>{x[1]}</div></div>)}
       </div>
-      {g.locais.length>0&&<div style={{marginBottom:10}}><div style={{...lab,marginBottom:4}}>Onde comprar</div>
-        {g.locais.slice(0,4).map((l,i)=><div key={l.nome} style={{display:"flex",justifyContent:"space-between",gap:8,fontSize:13,padding:"4px 0"}}><span>{i===0&&g.locais.length>1?"★ ":""}{l.nome}<span style={{color:"rgba(26,18,9,.5)",fontSize:11}}> · {l.n} compra{l.n>1?"s":""}</span></span><span className="num" style={{fontWeight:600}}>{pp(g,l.avg)}{i>0?<span style={{fontSize:11,color:"rgba(26,18,9,.5)",fontWeight:400}}> +{Math.round((l.avg/g.locais[0].avg-1)*100)}%</span>:""}</span></div>)}</div>}
-      <div style={{fontSize:12.5,color:"rgba(26,18,9,.75)",lineHeight:1.55,marginBottom:10}}>
-        {m0?<div>Costuma sair mais barato em <b>{PRC_MN[m0.m]}</b> ({pp(g,m0.avg)} em média).</div>:<div style={{color:"rgba(26,18,9,.5)"}}>Para saber a melhor época, registre compras em pelo menos 3 meses diferentes.</div>}
-        {tend!==null&&<div>Desde {prcMes(primeiro.data)} o preço {tend>=0?"subiu":"caiu"} <b>{Math.abs(Math.round(tend*100))}%</b>.</div>}
-        {g.eco>0.5&&<div>Se tivesse sempre pago o menor preço, teria economizado <b>{R(g.eco)}</b>.</div>}
+      {g.locais.length>0&&<div style={{marginBottom:14}}><div style={{...lab,marginBottom:2}}>Onde comprar <span style={{textTransform:"none",letterSpacing:0,opacity:.7}}>· barra cheia = mais barato</span></div>
+        {g.locais.slice(0,4).map((l,i)=><div key={l.nome} style={{padding:"6px 0"}}>
+          <div style={{display:"flex",justifyContent:"space-between",gap:8,fontSize:13}}><span style={{minWidth:0}}><span style={{display:"inline-block",width:8,height:8,borderRadius:99,background:corLoja(l.nome),marginRight:7}}/><b style={{fontWeight:600}}>{l.nome}</b><span style={{color:"rgba(26,18,9,.5)",fontSize:11}}> · {l.n} compra{l.n>1?"s":""}</span>{i===0&&g.locais.length>1&&<Sparkle size={11} strokeWidth={2.4} style={{color:"#B8944F",marginLeft:5,verticalAlign:"-1px"}}/>}</span><span className="num" style={{fontWeight:700,whiteSpace:"nowrap"}}>{pp(g,l.avg)}{i>0?<span style={{fontSize:11,color:"rgba(26,18,9,.5)",fontWeight:400}}> +{Math.round((l.avg/g.locais[0].avg-1)*100)}%</span>:""}</span></div>
+          <div style={{height:4,borderRadius:99,background:"rgba(26,18,9,.07)",marginTop:5}}><div style={{width:Math.max(16,Math.round(g.locais[0].avg/l.avg*100))+"%",height:4,borderRadius:99,background:i===0?"#4E7A43":"rgba(26,18,9,.28)"}}/></div></div>)}</div>}
+      <div style={{marginBottom:14}}><div style={{...lab,marginBottom:6}}>Melhor época</div>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(12,minmax(0,1fr))",gap:3}}>
+          {PRC_M.map((nm,m)=>{const x=mMap[m]; const t=x&&mMax>mMin?(x.avg-mMin)/(mMax-mMin):0; const mel=x&&g.meses.length>=2&&x.avg===mMin;
+            return <div key={m} style={{textAlign:"center"}}><div title={x?nm+": "+pp(g,x.avg):nm} style={{height:26,borderRadius:7,background:!x?"transparent":mel?"#4E7A43":"rgba(26,18,9,"+(0.07+0.3*t)+")",border:x?"none":"1px dashed rgba(26,18,9,.16)"}}/><div style={{fontSize:9,marginTop:3,color:"rgba(26,18,9,.5)",textTransform:"uppercase"}}>{nm[0]}</div></div>;})}
+        </div>
+        <div style={{fontSize:11.5,color:"rgba(26,18,9,.6)",marginTop:6,lineHeight:1.4}}>{m0?<>Verde = mês mais barato (<b>{PRC_MN[m0.m]}</b>, {pp(g,m0.avg)} em média). Quanto mais escuro o cinza, mais caro.</>:"Com compras em pelo menos 3 meses diferentes, o app aponta a melhor época."}</div>
+      </div>
+      <div style={{display:"grid",gap:8,marginBottom:12}}>
+        {tend!==null&&linhaInfo(tend>=0?TrendingUp:TrendingDown,tend>=0?"#B5473F":"#6F9560",<>Desde {prcMes(primeiro.data)} o preço {tend>=0?"subiu":"caiu"} <b>{Math.abs(Math.round(tend*100))}%</b>.</>,"t")}
+        {g.eco>0.5&&linhaInfo(Wallet,"#1A1209",<>Pagando sempre o menor preço, você teria economizado <b>{R(g.eco)}</b>.</>,"e")}
       </div>
       <button onClick={()=>addLista(g.nome)} disabled={compras.some(l=>normTxt(l.item).trim()===g.k&&!l.ok)} style={{...btn("rgba(26,18,9,.07)","#1A1209"),marginBottom:10,padding:"8px 12px",fontSize:12.5}}>{compras.some(l=>normTxt(l.item).trim()===g.k&&!l.ok)?"Já está na lista":"＋ Adicionar à lista de compras"}</button>
       <div style={{...lab,marginBottom:4}}>Compras</div>
@@ -10541,34 +10601,53 @@ function PrecosTab({userId,cartoes,onLancar}){
       </div>)}
     </div>;
   };
+  const tile=(il,sz,op)=><div style={{width:sz+16,height:sz+16,borderRadius:"50%",border:"1px solid rgba(26,18,9,.16)",display:"flex",alignItems:"center",justifyContent:"center",flex:"none",opacity:op||1}}><PrcIlu il={il} c="#1A1209" size={sz}/></div>;
   const card=g=>{
-    const ab=aberto===g.k; const ok=g.v.length>0; const bom=ok&&g.acima<=0.02;
-    return <div key={g.k} className="card" style={{marginBottom:10,borderLeft:"3px solid "+(!ok?"rgba(26,18,9,.2)":bom?C.green:C.gold)}}>
-      <div onClick={()=>setAberto(ab?null:g.k)} style={{cursor:"pointer"}}>
-        <div style={{display:"flex",justifyContent:"space-between",gap:10,alignItems:"baseline"}}>
-          <div style={{fontSize:15,fontWeight:700,fontFamily:"'DM Sans',sans-serif",minWidth:0,wordBreak:"break-word"}}>{g.nome}</div>
-          {ok&&<div className="num" style={{fontSize:15,fontWeight:700,whiteSpace:"nowrap"}}>{pp(g,g.last.pb)}</div>}
+    const ab=aberto===g.k; const ok=g.v.length>0; const bom=ok&&g.acima<=0.02; const ic=prcIcone(g.nome);
+    const cor=(!ok||g.v.length<2)?"#8A8378":bom?"#3F6B30":"#8A6A2E";
+    return <div key={g.k} style={{padding:"14px 0",borderBottom:"1px solid rgba(26,18,9,.1)"}}>
+      <div onClick={()=>setAberto(ab?null:g.k)} style={{display:"flex",gap:14,alignItems:"center",cursor:"pointer"}}>
+        {tile(ic.il,26)}
+        <div style={{flex:1,minWidth:0}}>
+          <div style={{fontSize:15,fontWeight:700,fontFamily:"'DM Sans',sans-serif",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{g.nome}</div>
+          {ok?<div style={{fontSize:11.5,color:"rgba(26,18,9,.55)",marginTop:1,lineHeight:1.35}}>Melhor {pp(g,g.min.pb)}{g.min.local?" · "+g.min.local:""} · {prcMes(g.min.data)}</div>:<div style={{fontSize:11.5,color:"rgba(26,18,9,.55)",marginTop:1}}>Sem unidade comparável</div>}
+          {ok&&<div style={{marginTop:5,fontSize:11,fontWeight:600,color:cor,display:"flex",alignItems:"center",gap:5}}><span style={{width:6,height:6,borderRadius:99,background:g.v.length<2?"rgba(26,18,9,.3)":bom?"#4E7A43":"#9A7B3F"}}/>{g.v.length<2?"1ª compra":bom?"No melhor preço":"+"+Math.round(g.acima*100)+"% acima do melhor"}</div>}
         </div>
-        {ok?<div style={{display:"flex",justifyContent:"space-between",gap:8,alignItems:"center",marginTop:4,flexWrap:"wrap"}}>
-          <div style={{fontSize:12,color:"rgba(26,18,9,.65)"}}>Melhor: <b>{pp(g,g.min.pb)}</b>{g.min.local?" · "+g.min.local:""} · {prcMes(g.min.data)}</div>
-          <span style={{fontSize:11,fontWeight:700,borderRadius:99,padding:"3px 9px",background:bom?"rgba(111,149,96,.2)":"rgba(184,148,79,.22)",color:bom?"#3F6B30":"#7A5A1E"}}>{g.v.length<2?"1 compra":bom?"No melhor preço ✓":"+"+Math.round(g.acima*100)+"% acima do melhor"}</span>
-        </div>:<div style={{fontSize:12,color:"rgba(26,18,9,.55)",marginTop:4}}>Sem unidade comparável. Registre peso, volume ou unidades.</div>}
+        {ok&&<div style={{textAlign:"right",flex:"none"}}>
+          <div className="num" style={{fontSize:16,fontWeight:700,whiteSpace:"nowrap"}}>{R(g.last.pb*g.fat)}<span style={{fontSize:11,fontWeight:500,opacity:.55}}>/{g.rot}</span></div>
+          <div style={{marginTop:3}}><PrecoSpark v={g.v} fat={g.fat} cor="#1A1209"/></div>
+        </div>}
       </div>
       {ab&&ok&&detalhe(g)}
       {ab&&!ok&&<div style={{marginTop:10}}>{g.arr.map(r=><div key={r.id} style={{fontSize:12.5,padding:"4px 0"}}>{fdFull(r.data)} · {R(r.preco)}</div>)}</div>}
     </div>;
   };
-  return <div className="fade">
-    <div className="card" style={{marginBottom:14}}>
-      <div style={{...lab,marginBottom:8,fontWeight:500}}>Preços ao longo da vida</div>
-      {comStats.length===0?<div style={{fontSize:13,color:"rgba(26,18,9,.6)",lineHeight:1.5}}>Registre o que você compra. Com o tempo o app mostra onde e quando cada item saiu mais barato e quanto você poderia ter economizado.</div>
-      :<><div style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:8}}>
-        {[["Itens",String(grupos.length)],["Compras",String(regs.length)],["Economia possível",R(ecoTotal)]].map(x=><div key={x[0]} style={{background:"rgba(26,18,9,.04)",borderRadius:10,padding:"9px 10px"}}><div style={lab}>{x[0]}</div><div className="num" style={{fontSize:x[0]==="Economia possível"?15:20,fontWeight:700,marginTop:2}}>{x[1]}</div></div>)}</div>
-        {lojas.length>0&&<div style={{fontSize:12.5,color:"rgba(26,18,9,.7)",marginTop:10,lineHeight:1.5}}>Onde mais saiu mais barato: {lojas.map(l=><b key={l[0]} style={{fontWeight:700}}>{l[0]} ({l[1]} {l[1]>1?"itens":"item"}) </b>)}</div>}
-        <div style={{fontSize:11,color:"rgba(26,18,9,.5)",marginTop:6}}>"Economia possível" é quanto você teria gasto a menos se tivesse sempre pago o menor preço de cada item.</div></>}
+  const nPend=compras.filter(l=>!l.ok).length;
+  const lojasN=new Set(regs.map(r=>normTxt(r.local||"").trim()).filter(Boolean)).size;
+  const heroSt={padding:"4px 2px 18px",marginBottom:16,borderBottom:"1px solid rgba(26,18,9,.14)"};
+  const heroLab={fontSize:10,letterSpacing:".14em",textTransform:"uppercase",fontFamily:"'DM Mono',ui-monospace,monospace",color:"rgba(26,18,9,.55)"};
+  const topEco=comStats.filter(g=>g.eco>0.5).sort((a,b)=>b.eco-a.eco).slice(0,4); const maxEco=topEco.length?topEco[0].eco:1;
+  return <div className="fade" style={{color:"#1A1209"}}>
+    <div style={{display:"flex",gap:2,marginBottom:14,borderBottom:"1px solid rgba(26,18,9,.1)"}}>
+      {[["itens","Itens"+(grupos.length?" "+grupos.length:""),ShoppingBasket],["lista","Lista"+(nPend?" "+nPend:""),ClipboardList],["add","Registrar",Plus]].map(([v,l,Ic])=><button key={v} type="button" onClick={()=>setVis(v)} aria-pressed={vis===v} style={{flex:1,display:"flex",alignItems:"center",justifyContent:"center",gap:6,border:"none",borderBottom:vis===v?"2px solid #1A1209":"2px solid transparent",marginBottom:-1,background:"transparent",padding:"10px 4px",fontSize:13,fontWeight:700,cursor:"pointer",fontFamily:"inherit",color:vis===v?"#1A1209":"rgba(26,18,9,.55)"}}><Ic size={15} strokeWidth={2.2}/>{l}</button>)}
     </div>
-    {okMsg&&<div style={{fontSize:13,fontWeight:600,color:"#3F6B30",background:"rgba(111,149,96,.16)",borderRadius:10,padding:"9px 12px",marginBottom:12}}>{okMsg}</div>}
-    {(()=>{
+    {okMsg&&<div style={{display:"flex",gap:8,alignItems:"center",fontSize:13,fontWeight:600,color:"#3F6B30",background:"rgba(111,149,96,.16)",borderRadius:14,padding:"10px 12px",marginBottom:12}}><Check size={16} strokeWidth={2.6}/>{okMsg}</div>}
+    {vis==="itens"&&comStats.length>0&&<div style={heroSt}>
+      <div style={heroLab}>Economia possível</div>
+      <div className="num" style={{fontSize:46,fontWeight:300,lineHeight:1.05,margin:"6px 0 4px",letterSpacing:"-.03em"}}>{R(ecoTotal)}</div>
+      <div style={{fontSize:12.5,color:"rgba(26,18,9,.6)",lineHeight:1.4}}>se você sempre pagasse o menor preço de cada item</div>
+      <div style={{display:"flex",marginTop:18}}>
+        {[["Itens",grupos.length],["Compras",regs.length],["Lojas",lojasN]].map((x,i)=><div key={x[0]} style={{flex:1,paddingLeft:i?14:0,borderLeft:i?"1px solid rgba(26,18,9,.14)":"none"}}><div style={heroLab}>{x[0]}</div><div className="num" style={{fontSize:20,fontWeight:400,marginTop:2}}>{x[1]}</div></div>)}
+      </div>
+    </div>}
+    {vis==="itens"&&topEco.length>0&&<div style={{marginBottom:18,paddingBottom:16,borderBottom:"1px solid rgba(26,18,9,.14)"}}>
+      <div style={{...lab,marginBottom:8}}>Onde você mais pode economizar</div>
+      {topEco.map(g=><div key={g.k} style={{padding:"5px 0"}}>
+        <div style={{display:"flex",justifyContent:"space-between",gap:8,fontSize:13}}><span style={{fontWeight:600}}>{g.nome}</span><span className="num" style={{fontWeight:700}}>{R(g.eco)}</span></div>
+        <div style={{height:3,borderRadius:99,background:"rgba(26,18,9,.08)",marginTop:6}}><div style={{width:Math.max(6,Math.round(g.eco/maxEco*100))+"%",height:3,borderRadius:99,background:"#1A1209"}}/></div></div>)}
+      {lojas.length>0&&<div style={{fontSize:11.5,color:"rgba(26,18,9,.55)",marginTop:8}}>Mais barato em {lojas.map((l,i)=>(i?", ":"")+l[0]+" ("+l[1]+")").join("")}</div>}
+    </div>}
+    {vis==="lista"&&(()=>{
       const gm={}; grupos.forEach(g=>{gm[g.k]=g;});
       const linhas=compras.map(l=>{const g=gm[normTxt(l.item).trim()]; const ok=!!(g&&g.v.length); const bq=ok?g.last.bq:0; const est=ok?g.min.pb*bq:0; const dif=ok?Math.max(0,(g.last.pb-g.min.pb)*bq):0; return {l,g,ok,bq,est,dif,loja:ok?((g.min.local||"").trim()||"Qualquer lugar"):""};});
       const pend=linhas.filter(x=>!x.l.ok); const feitos=linhas.filter(x=>x.l.ok);
@@ -10576,27 +10655,34 @@ function PrecosTab({userId,cartoes,onLancar}){
       const semH=pend.filter(x=>!x.ok);
       const totL=pend.reduce((a,x)=>a+x.est,0), ecoL=pend.reduce((a,x)=>a+x.dif,0);
       const lojasOrd=Object.entries(lojasL).sort((a,b)=>b[1].length-a[1].length);
-      const linha=x=><div key={x.l.id} style={{display:"flex",alignItems:"center",gap:8,padding:"6px 0",fontSize:13.5}}>
-        <input type="checkbox" checked={!!x.l.ok} onChange={e=>setCompras(lr.current.map(y=>y.id===x.l.id?{...y,ok:e.target.checked}:y))} aria-label={"Marcar "+x.l.item} style={{width:18,height:18,flex:"none"}}/>
-        <span style={{flex:1,minWidth:0,textDecoration:x.l.ok?"line-through":"none",opacity:x.l.ok?.5:1,wordBreak:"break-word"}}>{x.l.item}{x.ok&&!x.l.ok&&<span style={{display:"block",fontSize:11,color:"rgba(26,18,9,.55)"}}>{pp(x.g,x.g.min.pb)} · {x.bq>0?"~"+R(x.est)+" ("+(x.g.rot==="un"?x.bq+" un":(x.bq*(x.g.rot==="kg"?1:1)>=1000?(x.bq/1000).toLocaleString("pt-BR")+" "+x.g.rot:x.bq+" "+(x.g.rot==="kg"?"g":"ml")))+")":""}</span>}</span>
-        <button onClick={()=>setCompras(lr.current.filter(y=>y.id!==x.l.id))} aria-label="Remover da lista" style={{background:"none",border:"none",cursor:"pointer",color:"rgba(26,18,9,.4)",padding:4}}><Trash2 size={13} strokeWidth={2.2}/></button>
-      </div>;
-      return <div className="card" style={{marginBottom:14}}>
-        <div style={{...lab,marginBottom:8,fontWeight:500}}>Lista de compras</div>
-        <div style={{display:"flex",gap:8}}>
-          <input style={inp} list="prc-nomes" placeholder="O que você precisa comprar?" value={novoLi} onChange={e=>setNovoLi(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"){addLista(novoLi);setNovoLi("");}}}/>
-          <button onClick={()=>{addLista(novoLi);setNovoLi("");}} style={btn("rgba(26,18,9,.9)")} aria-label="Adicionar à lista"><Plus size={16} strokeWidth={2.4}/></button>
+      const qtdTxt=x=>x.g.rot==="un"?x.bq+" un":(x.bq>=1000?(x.bq/1000).toLocaleString("pt-BR")+" "+x.g.rot:x.bq+" "+(x.g.rot==="kg"?"g":"ml"));
+      const linha=x=>{const ic=prcIcone(x.l.item); return <div key={x.l.id} style={{display:"flex",alignItems:"center",gap:10,padding:"7px 0"}}>
+        <button type="button" role="checkbox" aria-checked={!!x.l.ok} aria-label={"Marcar "+x.l.item} onClick={()=>setCompras(lr.current.map(y=>y.id===x.l.id?{...y,ok:!y.ok}:y))} style={{width:24,height:24,minWidth:24,minHeight:24,boxSizing:"border-box",borderRadius:99,flex:"none",cursor:"pointer",border:x.l.ok?"none":"2px solid rgba(26,18,9,.25)",background:x.l.ok?"#4E7A43":"transparent",display:"flex",alignItems:"center",justifyContent:"center",padding:0}}>{x.l.ok&&<Check size={14} strokeWidth={3} style={{color:"#fff"}}/>}</button>
+        {tile(ic.il,22,x.l.ok?.5:1)}
+        <span style={{flex:1,minWidth:0,textDecoration:x.l.ok?"line-through":"none",opacity:x.l.ok?.5:1,wordBreak:"break-word",fontSize:14,fontWeight:600}}>{x.l.item}{x.ok&&!x.l.ok&&<span style={{display:"block",fontSize:11,fontWeight:400,color:"rgba(26,18,9,.55)"}}>{pp(x.g,x.g.min.pb)}{x.bq>0?" · ~"+R(x.est)+" ("+qtdTxt(x)+")":""}</span>}</span>
+        <button onClick={()=>setCompras(lr.current.filter(y=>y.id!==x.l.id))} aria-label="Remover da lista" style={{background:"none",border:"none",cursor:"pointer",color:"rgba(26,18,9,.35)",padding:4}}><Trash2 size={14} strokeWidth={2.2}/></button>
+      </div>;};
+      const cab=(nome,sub,Ic)=><div style={{display:"flex",alignItems:"center",gap:8,marginTop:14,paddingBottom:6,borderBottom:"1px solid rgba(26,18,9,.08)"}}><Ic size={15} strokeWidth={2.1} style={{color:"#1A1209"}}/><span style={{flex:1,fontSize:12,fontWeight:700,letterSpacing:".06em",textTransform:"uppercase",fontFamily:"'DM Mono',ui-monospace,monospace"}}>{nome}</span><span className="num" style={{fontSize:12,color:"rgba(26,18,9,.6)"}}>{sub}</span></div>;
+      return <>
+        {pend.length>0&&totL>0&&<div style={heroSt}>
+          <div style={heroLab}>Total estimado</div>
+          <div className="num" style={{fontSize:40,fontWeight:300,lineHeight:1.05,margin:"6px 0 4px",letterSpacing:"-.03em"}}>{R(totL)}</div>
+          <div style={{fontSize:12.5,color:"rgba(26,18,9,.6)"}}>{ecoL>0.5?"Você economiza "+R(ecoL)+" em relação ao último preço pago":"Nos melhores preços que você já pagou"}</div>
+        </div>}
+        <div style={{...box,marginBottom:14,borderRadius:20}}>
+          <div style={{display:"flex",gap:8}}>
+            <input style={{...inp,borderRadius:10}} list="prc-nomes" placeholder="O que você precisa comprar?" value={novoLi} onChange={e=>setNovoLi(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"){addLista(novoLi);setNovoLi("");}}}/>
+            <button onClick={()=>{addLista(novoLi);setNovoLi("");}} style={{...btn("#1A1209"),borderRadius:10,padding:"0 14px"}} aria-label="Adicionar à lista"><Plus size={18} strokeWidth={2.5}/></button>
+          </div>
+          {compras.length===0&&<div style={{fontSize:12.5,color:"rgba(26,18,9,.55)",marginTop:10,lineHeight:1.5}}>Monte sua lista e o app mostra em qual lugar comprar cada item pelo menor preço que você já pagou.</div>}
+          {lojasOrd.map(([loja,arr])=><div key={loja}>{cab(loja,"~"+R(arr.reduce((a,x)=>a+x.est,0)),Building2)}{arr.map(linha)}</div>)}
+          {semH.length>0&&<div>{cab("Sem histórico",semH.length+(semH.length>1?" itens":" item"),Search)}{semH.map(linha)}</div>}
+          {feitos.length>0&&<div>{cab("Já comprados",<button onClick={()=>setCompras(lr.current.filter(y=>!y.ok))} style={{background:"none",border:"none",cursor:"pointer",fontSize:12,fontWeight:700,color:"#1A1209",fontFamily:"inherit",padding:0}}>Limpar</button>,Check)}{feitos.map(linha)}</div>}
         </div>
-        {compras.length===0&&<div style={{fontSize:12.5,color:"rgba(26,18,9,.55)",marginTop:8,lineHeight:1.5}}>Monte sua lista e o app mostra em qual lugar comprar cada item pelo menor preço que você já pagou.</div>}
-        {pend.length>0&&(totL>0)&&<div style={{background:"rgba(26,18,9,.04)",borderRadius:10,padding:"9px 11px",margin:"10px 0 4px",fontSize:12.5,lineHeight:1.5}}>Total estimado: <b className="num">{R(totL)}</b>{ecoL>0.5&&<> · economia de <b className="num" style={{color:"#3F6B30"}}>{R(ecoL)}</b> em relação ao último preço pago</>}</div>}
-        {lojasOrd.map(([loja,arr])=><div key={loja} style={{marginTop:10}}>
-          <div style={{display:"flex",justifyContent:"space-between",gap:8,borderBottom:"1px solid rgba(26,18,9,.08)",paddingBottom:3}}><span style={{...lab,color:"#1A1209",fontWeight:600}}>{loja}</span><span className="num" style={{fontSize:12,color:"rgba(26,18,9,.6)"}}>~{R(arr.reduce((a,x)=>a+x.est,0))}</span></div>
-          {arr.map(linha)}</div>)}
-        {semH.length>0&&<div style={{marginTop:10}}><div style={{...lab,borderBottom:"1px solid rgba(26,18,9,.08)",paddingBottom:3}}>Sem histórico de preço</div>{semH.map(linha)}</div>}
-        {feitos.length>0&&<div style={{marginTop:10}}><div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}><span style={lab}>Já comprados</span><button onClick={()=>setCompras(lr.current.filter(y=>!y.ok))} style={{background:"none",border:"none",cursor:"pointer",fontSize:12,fontWeight:700,color:"#9B1448",fontFamily:"inherit"}}>Limpar marcados</button></div>{feitos.map(linha)}</div>}
-      </div>;
+      </>;
     })()}
-    <div className="card" style={{marginBottom:14}}>
+    {vis==="add"&&<>
+    <div style={{...box,marginBottom:14}}>
       <div style={{...lab,marginBottom:8,fontWeight:500}}>{edId?"Editar compra":"Nova compra"}</div>
       <div style={{display:"grid",gap:8}}>
         <input style={inp} list="prc-nomes" placeholder="Item (ex.: Arroz, Café, Detergente)" value={f.item} onChange={e=>setF({...f,item:e.target.value})}/>
@@ -10612,48 +10698,60 @@ function PrecosTab({userId,cartoes,onLancar}){
           <input style={{...inp,maxWidth:150}} type="date" value={f.data} onChange={e=>setF({...f,data:e.target.value})}/>
         </div>
         <div style={{display:"flex",gap:8}}>
-          <button onClick={salvar} style={{...btn("linear-gradient(135deg,#C8235F,#9B1448)"),flex:1}}>{edId?"Salvar alterações":"Salvar compra"}</button>
+          <button onClick={salvar} style={{...btn("#1A1209"),flex:1}}>{edId?"Salvar alterações":"Salvar compra"}</button>
           {edId&&<button onClick={()=>{setEdId(null);setF(vazio());}} style={btn("rgba(26,18,9,.07)","#1A1209")}>Cancelar</button>}
         </div>
         <div style={{fontSize:11,color:"rgba(26,18,9,.5)",lineHeight:1.5}}>Quantidade e unidade (kg, g, L, ml, un) permitem comparar o preço por kg ou por litro, mesmo com embalagens diferentes.</div>
       </div>
     </div>
-    <div className="card" style={{marginBottom:14}}>
+    <div style={{...box,marginBottom:14}}>
       <div style={{...lab,marginBottom:8,fontWeight:500}}>Ler nota fiscal</div>
       {!nota&&<>
         <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
           <label style={{...btn("rgba(26,18,9,.9)"),display:"inline-block",cursor:busy?"default":"pointer",opacity:busy?.6:1}}>{busy?"Lendo a nota…":"📷 Foto da nota"}<input type="file" accept="image/*" multiple disabled={busy} style={{display:"none"}} onChange={e=>{const fl=Array.from(e.target.files||[]); e.target.value=""; if(fl.length)lerNota(fl,"");}}/></label>
           <button disabled={busy} onClick={()=>setVerTxt(!verTxt)} style={btn("rgba(26,18,9,.07)","#1A1209")}>Colar texto</button>
         </div>
-        {verTxt&&<div style={{marginTop:8,display:"grid",gap:8}}><textarea style={{...inp,minHeight:90,resize:"vertical"}} placeholder="Cole aqui o texto da nota ou da lista de compras" value={txt} onChange={e=>setTxt(e.target.value)}/><button disabled={busy} onClick={()=>lerNota(null,txt)} style={btn(C.green)}>{busy?"Lendo…":"Ler texto"}</button></div>}
+        {verTxt&&<div style={{marginTop:8,display:"grid",gap:8}}><textarea style={{...inp,minHeight:90,resize:"vertical"}} placeholder="Cole aqui o texto da nota ou da lista de compras" value={txt} onChange={e=>setTxt(e.target.value)}/><button disabled={busy} onClick={()=>lerNota(null,txt)} style={btn("#1A1209")}>{busy?"Lendo…":"Ler texto"}</button></div>}
         <div style={{fontSize:11,color:"rgba(26,18,9,.5)",marginTop:8,lineHeight:1.5}}>A IA separa os itens, os preços e a loja. Você confere antes de salvar.</div>
       </>}
       {erro&&<div style={{fontSize:12.5,color:"#8B1A1A",background:"rgba(139,26,26,.07)",borderRadius:10,padding:"8px 10px",marginTop:8,lineHeight:1.45}}>{erro}</div>}
       {nota&&<div style={{display:"grid",gap:8}}>
         <div style={{display:"flex",gap:8}}><input style={inp} list="prc-locais" placeholder="Loja" value={nota.local} onChange={e=>setNota({...nota,local:e.target.value})}/><input style={{...inp,maxWidth:150}} type="date" value={nota.data} onChange={e=>setNota({...nota,data:e.target.value})}/></div>
         {nota.rows.map(r=><div key={r.id} style={{display:"flex",gap:6,alignItems:"center",opacity:r.sel?1:.45}}>
-          <input type="checkbox" checked={r.sel} onChange={e=>setRow(r.id,{sel:e.target.checked})} aria-label="Incluir item" style={{flex:"none",width:18,height:18}}/>
+          <input type="checkbox" checked={r.sel} onChange={e=>setRow(r.id,{sel:e.target.checked})} aria-label="Incluir item" style={{flex:"none",width:18,height:18,accentColor:"#1A1209"}}/>
           <input style={{...inp,padding:"7px 9px",fontSize:13}} value={r.item} onChange={e=>setRow(r.id,{item:e.target.value})}/>
-          <input style={{...inp,padding:"7px 9px",fontSize:13,maxWidth:74}} inputMode="decimal" value={r.preco} onChange={e=>setRow(r.id,{preco:e.target.value})} aria-label="Preço"/>
-          <input style={{...inp,padding:"7px 6px",fontSize:13,maxWidth:46}} inputMode="decimal" value={r.qtd} placeholder="qtd" onChange={e=>setRow(r.id,{qtd:e.target.value})} aria-label="Quantidade"/>
+          <input style={{...inp,padding:"7px 9px",fontSize:13,maxWidth:68}} inputMode="decimal" value={r.preco} onChange={e=>setRow(r.id,{preco:e.target.value})} aria-label="Preço"/>
+          <input style={{...inp,padding:"7px 6px",fontSize:13,maxWidth:62}} inputMode="decimal" value={r.qtd} placeholder="qtd" onChange={e=>setRow(r.id,{qtd:e.target.value})} aria-label="Quantidade"/>
           <select style={{...inp,padding:"7px 4px",fontSize:12.5,maxWidth:54}} value={r.un} onChange={e=>setRow(r.id,{un:e.target.value})} aria-label="Unidade">{Object.keys(PRC_UN).map(u=><option key={u} value={u}>{u}</option>)}</select>
         </div>)}
         {onLancar&&(()=>{const tot=nota.rows.filter(r=>r.sel).reduce((a,r)=>a+(numBR(r.preco||"0")||0),0); return <div style={{background:"rgba(26,18,9,.04)",borderRadius:10,padding:"9px 11px",display:"grid",gap:8}}>
-          <label style={{display:"flex",alignItems:"center",gap:8,fontSize:13,cursor:"pointer"}}><input type="checkbox" checked={lanc.on} onChange={e=>setLanc({...lanc,on:e.target.checked})} style={{width:18,height:18,flex:"none"}}/><span>Lançar também a despesa de <b className="num">{R(tot)}</b> em Alimentação</span></label>
+          <label style={{display:"flex",alignItems:"center",gap:8,fontSize:13,cursor:"pointer"}}><input type="checkbox" checked={lanc.on} onChange={e=>setLanc({...lanc,on:e.target.checked})} style={{width:18,height:18,flex:"none",accentColor:"#1A1209"}}/><span>Lançar também a despesa de <b className="num">{R(tot)}</b> em Alimentação</span></label>
           {lanc.on&&<div style={{display:"flex",gap:8}}>
-            <select style={{...inp,padding:"7px 9px",fontSize:13}} value={lanc.forma} onChange={e=>setLanc({...lanc,forma:e.target.value})} aria-label="Forma de pagamento"><option value="pix">Pix</option><option value="debito">Débito</option><option value="dinheiro">Dinheiro</option>{cartoes&&cartoes.length>0&&<option value="cartao">Cartão</option>}</select>
-            {lanc.forma==="cartao"&&cartoes&&cartoes.length>0&&<select style={{...inp,padding:"7px 9px",fontSize:13}} value={lanc.cartaoId||cartoes[0].id} onChange={e=>setLanc({...lanc,cartaoId:e.target.value})} aria-label="Cartão">{cartoes.map(c=><option key={c.id} value={c.id}>{c.nome||c.apelido||"Cartão"}</option>)}</select>}
+            {[["pix","Pix"],["debito","Débito"],["cartao","Crédito"],["dinheiro","Dinheiro"]].map(([v,l])=><button key={v} type="button" onClick={()=>setLanc({...lanc,forma:v})} aria-pressed={lanc.forma===v} style={{flex:1,border:"none",borderRadius:9,padding:"8px 4px",fontSize:12.5,fontWeight:700,cursor:"pointer",fontFamily:"inherit",background:lanc.forma===v?"#1A1209":"rgba(26,18,9,.08)",color:lanc.forma===v?"#fff":"#1A1209"}}>{l}</button>)}
           </div>}
+          {lanc.on&&lanc.forma==="cartao"&&(cartoes&&cartoes.length>0?<select style={{...inp,padding:"7px 9px",fontSize:13}} value={lanc.cartaoId||cartoes[0].id} onChange={e=>setLanc({...lanc,cartaoId:e.target.value})} aria-label="Cartão de crédito">{cartoes.map(c=>(<option key={c.id} value={c.id}>{c.nome||c.apelido||"Cartão"}</option>))}</select>:<div style={{fontSize:11.5,color:"rgba(26,18,9,.55)"}}>Nenhum cartão cadastrado: a despesa entra como crédito, sem cartão vinculado.</div>)}
         </div>;})()}
-        <div style={{display:"flex",gap:8}}><button onClick={addNota} style={{...btn(C.green),flex:1}}>Adicionar {nota.rows.filter(r=>r.sel).length} itens</button><button onClick={()=>setNota(null)} style={btn("rgba(26,18,9,.07)","#1A1209")}>Cancelar</button></div>
+        <div style={{display:"flex",gap:8}}><button onClick={addNota} style={{...btn("#1A1209"),flex:1}}>Adicionar {nota.rows.filter(r=>r.sel).length} itens</button><button onClick={()=>setNota(null)} style={btn("rgba(26,18,9,.07)","#1A1209")}>Cancelar</button></div>
       </div>}
     </div>
-    {grupos.length>0&&<div style={{display:"flex",gap:8,marginBottom:10}}>
-      <input style={inp} placeholder="Buscar item" value={q} onChange={e=>setQ(e.target.value)}/>
-      <select style={{...inp,maxWidth:170}} value={ord} onChange={e=>setOrd(e.target.value)}><option value="eco">Maior economia</option><option value="rec">Mais recentes</option><option value="az">A–Z</option></select>
+    </>}
+    {vis==="itens"&&<>
+    {grupos.length>0&&<div className="scr" style={{display:"flex",gap:6,overflowX:"auto",marginBottom:10,paddingBottom:2}}>
+      {[["todos","Todos",grupos.length],...PRC_GRUPOS.filter(x=>contCat[x[0]]).map(x=>[x[0],x[1],contCat[x[0]]])].map(([k,l,n])=><button key={k} type="button" onClick={()=>setCat(k)} aria-pressed={cat===k} style={{flex:"none",border:cat===k?"1px solid #1A1209":"1px solid rgba(26,18,9,.16)",background:cat===k?"#1A1209":"transparent",color:cat===k?"#fff":"rgba(26,18,9,.75)",borderRadius:99,padding:"6px 13px",fontSize:12.5,fontWeight:700,cursor:"pointer",fontFamily:"inherit",whiteSpace:"nowrap"}}>{l} <span style={{opacity:.55,fontWeight:500}}>{n}</span></button>)}
     </div>}
-    {grupos.length===0&&<div className="card" style={{textAlign:"center",padding:30,color:"rgba(26,18,9,.55)",fontSize:14}}>Nenhuma compra registrada ainda</div>}
+    {grupos.length>0&&<div style={{display:"flex",gap:8,marginBottom:12}}>
+      <div style={{position:"relative",flex:1,minWidth:0}}><Search size={15} strokeWidth={2.2} style={{position:"absolute",left:12,top:"50%",transform:"translateY(-50%)",color:"rgba(26,18,9,.4)"}}/><input style={{...inp,paddingLeft:34,borderRadius:10,background:"transparent"}} placeholder="Buscar item" value={q} onChange={e=>setQ(e.target.value)}/></div>
+      <select style={{...inp,maxWidth:122,borderRadius:10,fontSize:13,background:"transparent"}} value={ord} onChange={e=>setOrd(e.target.value)} aria-label="Ordenar"><option value="eco">Economia</option><option value="rec">Recentes</option><option value="az">A–Z</option></select>
+    </div>}
+    {grupos.length===0&&<div style={{...box,textAlign:"center",padding:"30px 20px",borderRadius:20}}>
+      <div style={{margin:"0 auto 12px",display:"flex",justifyContent:"center"}}>{tile("outros",30)}</div>
+      <div style={{fontSize:15,fontWeight:700,marginBottom:4}}>Nenhuma compra registrada ainda</div>
+      <div style={{fontSize:12.5,color:"rgba(26,18,9,.58)",lineHeight:1.5,marginBottom:14}}>Registre o que você compra ou leia uma nota fiscal. Com o tempo o app mostra onde e quando cada item saiu mais barato.</div>
+      <button onClick={()=>setVis("add")} style={btn("#1A1209")}>Registrar primeira compra</button>
+    </div>}
     {lista.map(card)}
+    {grupos.length>0&&lista.length===0&&<div style={{textAlign:"center",padding:20,color:"rgba(26,18,9,.55)",fontSize:13}}>Nenhum item encontrado</div>}
+    </>}
   </div>;
 }
 
