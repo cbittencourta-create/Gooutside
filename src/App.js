@@ -2538,7 +2538,7 @@ async function iaChamar(prompt,b64,json,mt){
   const ck=iaKey(IA_KC);
   if(!ck)throw new Error("SEM_CHAVE");
   if(ck){
-    const imgs=!b64?[]:(Array.isArray(b64)?b64:[b64]); const content=imgs.map(d=>({type:"image",source:{type:"base64",media_type:mt||"image/jpeg",data:d}})); content.push({type:"text",text:prompt});
+    const imgs=!b64?[]:(Array.isArray(b64)?b64:[b64]); const content=imgs.map(d=>typeof d==="string"?{type:"image",source:{type:"base64",media_type:mt||"image/jpeg",data:d}}:{type:"image",source:{type:"base64",media_type:d.mt,data:d.d}}); content.push({type:"text",text:prompt});
     const resp=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"content-type":"application/json","x-api-key":ck,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},body:JSON.stringify({model:"claude-sonnet-5-5",max_tokens:4096,messages:[{role:"user",content}]})});
     const data=await resp.json();
     if(data.error)throw new Error(data.error.message||"erro na API");
@@ -2601,6 +2601,7 @@ function errAmigavel(e){
   if(/x-api-key|api key|authentication|unauthorized|permission/i.test(m))return "A chave de IA foi recusada ("+m.slice(0,90)+"). Confira a chave cadastrada.";
   if(/overloaded|rate.?limit|529|429|503/i.test(m))return "O servidor da IA está sobrecarregado agora. Tente de novo em instantes.";
   if(/failed to fetch|networkerror|load failed|network/i.test(m))return "Sem conexão com a IA (rede ou bloqueio do navegador).";
+  if(/could not process image|invalid.*image|image.*(too large|exceeds|invalid)|unsupported.*(image|media)/i.test(m))return "A IA não conseguiu abrir essa imagem ("+m.slice(0,100)+"). Tire a foto de novo ou envie um print dela.";
   if(/demorou demais/.test(m))return m+".";
   return m;
 }
@@ -2697,9 +2698,29 @@ async function gAnaliseFrases(lang,itens){
   const prompt="Você é professor de "+idioma+" (nível A2) de uma aluna brasileira que quer fluência e um certificado. Ela acabou uma sessão escrevendo frases com substantivos. Dados da sessão:\n"+linhas+"\n\nFaça uma análise geral, em português do Brasil, sem markdown e sem elogios vazios, em até 230 palavras, com estes quatro títulos em linhas separadas, cada um seguido de 1 a 2 frases citando exemplos dela: Gramática. Ortografia. Coesão. Coerência. Depois a linha Prioridades: com 3 itens curtos e concretos para a próxima sessão. Em Coesão e Coerência avalie como as frases dela se ligam e fazem sentido; se ela escreveu só uma frase por vez, diga isso e como melhorar.";
   return (await iaChamar(prompt,null,false)).trim();
 }
-async function gArqB64(file){
-  const b=await medPrep(file);
+async function gArqB64(file,max){
+  const b=await medPrep(file,max);
   return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(",")[1]||"");r.onerror=rej;r.readAsDataURL(b);});
+}
+async function imgRobusta(file,max){
+  const lerB64=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(",")[1]||"");r.onerror=()=>rej(new Error("Não consegui abrir o arquivo da foto."));r.readAsDataURL(b);});
+  let w=0,h=0,fonte=null;
+  try{fonte=await createImageBitmap(file); w=fonte.width; h=fonte.height;}catch{
+    try{
+      const url=URL.createObjectURL(file);
+      fonte=await new Promise((res,rej)=>{const im=new Image(); im.onload=()=>res(im); im.onerror=()=>rej(new Error("img")); im.src=url;});
+      w=fonte.naturalWidth; h=fonte.naturalHeight; setTimeout(()=>URL.revokeObjectURL(url),30000);
+    }catch{fonte=null;}
+  }
+  if(fonte&&w>0&&h>0){
+    const k=Math.min(1,(max||3000)/Math.max(w,h));
+    const c=document.createElement("canvas"); c.width=Math.max(1,Math.round(w*k)); c.height=Math.max(1,Math.round(h*k));
+    const cx=c.getContext("2d"); cx.fillStyle="#fff"; cx.fillRect(0,0,c.width,c.height); cx.drawImage(fonte,0,0,c.width,c.height);
+    const b=await new Promise(r=>c.toBlob(r,"image/jpeg",0.85));
+    if(b&&b.size>0)return {d:await lerB64(b),mt:"image/jpeg"};
+  }
+  if(/^image\/(jpeg|png|webp|gif)$/.test(file.type||"")&&file.size<4500000)return {d:await lerB64(file),mt:file.type};
+  throw new Error("Não consegui abrir essa foto (formato "+(file.type||"desconhecido")+"). Tire a foto de novo ou tire um print dela e envie o print.");
 }
 async function gIdentificarAssuntos(texto,imgs,lang,areas,ctx){
   const idioma=lang==="de"?"alemão":"francês";
@@ -3034,10 +3055,10 @@ function medDb(){return new Promise((res,rej)=>{try{const r=indexedDB.open("vela
 async function medPut(id,val){const db=await medDb();return new Promise((res,rej)=>{const t=db.transaction("f","readwrite");t.objectStore("f").put(val,id);t.oncomplete=()=>res(true);t.onerror=()=>rej(t.error);});}
 async function medGet(id){const db=await medDb();return new Promise((res,rej)=>{const q=db.transaction("f","readonly").objectStore("f").get(id);q.onsuccess=()=>res(q.result||null);q.onerror=()=>rej(q.error);});}
 async function medDel(id){try{const db=await medDb();return await new Promise(res=>{const t=db.transaction("f","readwrite");t.objectStore("f").delete(id);t.oncomplete=()=>res(true);t.onerror=()=>res(false);});}catch{return false;}}
-async function medPrep(file){
+async function medPrep(file,max){
   if(!/^image\//.test(file.type))return file;
   try{
-    const bmp=await createImageBitmap(file); const k=Math.min(1,1800/Math.max(bmp.width,bmp.height));
+    const bmp=await createImageBitmap(file); const k=Math.min(1,(max||1800)/Math.max(bmp.width,bmp.height));
     const c=document.createElement("canvas"); c.width=Math.max(1,Math.round(bmp.width*k)); c.height=Math.max(1,Math.round(bmp.height*k));
     c.getContext("2d").drawImage(bmp,0,0,c.width,c.height);
     const b=await new Promise(r=>c.toBlob(r,"image/jpeg",0.82)); return b||file;
@@ -10441,7 +10462,6 @@ function PrecosTab({userId,cartoes,onLancar}){
   const [f,setF]=useState(vazio()); const [edId,setEdId]=useState(null);
   const [aberto,setAberto]=useState(null); const [q,setQ]=useState(""); const [ord,setOrd]=useState("eco");
   const [nota,setNota]=useState(null); const [busy,setBusy]=useState(false); const [erro,setErro]=useState(""); const [txt,setTxt]=useState(""); const [verTxt,setVerTxt]=useState(false);
-  const fileRef=useRef(null);
   const [compras,setCompras]=useLS("v5_fin_lista",[],userId);
   const lr=useRef(compras); lr.current=compras;
   const [novoLi,setNovoLi]=useState("");
@@ -10467,10 +10487,12 @@ function PrecosTab({userId,cartoes,onLancar}){
   const lerNota=async(files,texto)=>{
     setBusy(true); setErro("");
     try{
-      const imgs=[]; for(const fl of Array.from(files||[]).slice(0,4))imgs.push(await gArqB64(fl));
+      const imgs=[]; for(const fl of Array.from(files||[]).slice(0,4))imgs.push(await imgRobusta(fl,3000));
       if(!imgs.length&&!(texto||"").trim())throw new Error("Envie a foto da nota ou cole o texto.");
       const prompt="Leia esta nota fiscal, cupom ou lista de compras"+(imgs.length?" (imagens anexas)":"")+(texto?" e o texto abaixo":"")+". Extraia cada produto comprado. Responda SOMENTE JSON no formato {\"local\":\"nome do estabelecimento ou vazio\",\"data\":\"YYYY-MM-DD ou vazio\",\"itens\":[{\"item\":\"nome curto do produto\",\"preco\":valor TOTAL pago na linha em reais (número),\"qtd\":número ou null,\"un\":\"un|kg|g|L|ml\"}]}. Regras: ignore descontos, troco, subtotais, impostos e forma de pagamento. Tire códigos e abreviações da nota e escreva o nome do produto de forma simples e padronizada, para dar para comparar compras futuras (exemplo: a linha ARROZ TIO J 5KG vira item \"Arroz\", qtd 5, un \"kg\"). Se a linha traz o peso ou volume da embalagem, coloque em qtd e un; produto vendido por peso usa o peso da linha; se não souber, qtd 1 e un \"un\"."+(texto?"\n\nTEXTO:\n"+texto:"");
-      const obj=iaJson(await iaChamar(prompt,imgs.length?imgs:null,true));
+      const bruto=await iaChamar(prompt,imgs.length?imgs:null,true);
+      let obj; try{obj=iaJson(bruto);}catch{throw new Error("A IA não devolveu os itens da nota. Resposta: "+String(bruto||"").trim().slice(0,180));}
+      if(!obj)throw new Error("A IA não devolveu os itens da nota. Resposta: "+String(bruto||"").trim().slice(0,180));
       const arr=(Array.isArray(obj)?obj:(obj.itens||[])).filter(x=>x&&typeof x.item==="string"&&x.item.trim()&&+x.preco>0);
       if(!arr.length)throw new Error("Não consegui ler itens nessa nota. Tente uma foto mais nítida ou adicione à mão.");
       setNota({local:((Array.isArray(obj)?"":obj.local)||"").trim(),data:/^\d{4}-\d{2}-\d{2}$/.test((Array.isArray(obj)?"":obj.data)||"")?obj.data:today(),rows:arr.slice(0,80).map(x=>({id:uid(),sel:true,item:x.item.trim(),preco:String(+x.preco).replace(".",","),qtd:+x.qtd>0?String(+x.qtd).replace(".",","):"",un:PRC_UN[x.un]?x.un:"un"}))});
@@ -10483,7 +10505,7 @@ function PrecosTab({userId,cartoes,onLancar}){
     if(!novos.length)return; setRegs([...rg.current,...novos]); marcarLista(novos.map(n=>n.item));
     const tot=novos.reduce((a,n)=>a+n.preco,0);
     if(lanc.on&&onLancar&&tot>0){
-      onLancar({tipo:"saida",descricao:"Mercado"+(nota.local.trim()?" — "+nota.local.trim():""),valor:+tot.toFixed(2),categoria:"🍔 Alimentação",data:nota.data||today(),formaPagamento:lanc.forma,cartaoId:lanc.forma==="cartao"?(lanc.cartaoId||(cartoes&&cartoes[0]?cartoes[0].id:"")):"",parcelas:0});
+      onLancar({tipo:"saida",descricao:nota.local.trim()?(/mercado|market|atacad|hortifruti|padaria|a[cç]ougue|emp[oó]rio|feira|sacol[aã]o/i.test(nota.local)?nota.local.trim():"Mercado — "+nota.local.trim()):"Mercado",valor:+tot.toFixed(2),categoria:"🍔 Alimentação",data:nota.data||today(),formaPagamento:lanc.forma,cartaoId:lanc.forma==="cartao"?(lanc.cartaoId||(cartoes&&cartoes[0]?cartoes[0].id:"")):"",parcelas:0});
       setOkMsg(novos.length+" itens salvos e despesa de "+R(tot)+" lançada ✓");
     }else setOkMsg(novos.length+" itens salvos ✓");
     setTimeout(()=>setOkMsg(""),4000); setNota(null);
@@ -10599,9 +10621,8 @@ function PrecosTab({userId,cartoes,onLancar}){
     <div className="card" style={{marginBottom:14}}>
       <div style={{...lab,marginBottom:8,fontWeight:500}}>Ler nota fiscal</div>
       {!nota&&<>
-        <input ref={fileRef} type="file" accept="image/*" multiple style={{display:"none"}} onChange={e=>{lerNota(e.target.files,""); e.target.value="";}}/>
         <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
-          <button disabled={busy} onClick={()=>fileRef.current&&fileRef.current.click()} style={btn("rgba(26,18,9,.9)")}>{busy?"Lendo…":"📷 Foto da nota"}</button>
+          <label style={{...btn("rgba(26,18,9,.9)"),display:"inline-block",cursor:busy?"default":"pointer",opacity:busy?.6:1}}>{busy?"Lendo a nota…":"📷 Foto da nota"}<input type="file" accept="image/*" multiple disabled={busy} style={{display:"none"}} onChange={e=>{const fl=Array.from(e.target.files||[]); e.target.value=""; if(fl.length)lerNota(fl,"");}}/></label>
           <button disabled={busy} onClick={()=>setVerTxt(!verTxt)} style={btn("rgba(26,18,9,.07)","#1A1209")}>Colar texto</button>
         </div>
         {verTxt&&<div style={{marginTop:8,display:"grid",gap:8}}><textarea style={{...inp,minHeight:90,resize:"vertical"}} placeholder="Cole aqui o texto da nota ou da lista de compras" value={txt} onChange={e=>setTxt(e.target.value)}/><button disabled={busy} onClick={()=>lerNota(null,txt)} style={btn(C.green)}>{busy?"Lendo…":"Ler texto"}</button></div>}
